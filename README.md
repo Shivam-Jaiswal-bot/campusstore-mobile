@@ -55,4 +55,6 @@ src/
 
 ## Screenshots
 
-_Add `screenshots/a1-home.png` and `screenshots/a1-search.png` here._
+| Home (iPhone 17 simulator) | Search |
+| --- | --- |
+| <img src="screenshots/a1-home.png" alt="CampusStore Home screen" width="280" /> | _`screenshots/a1-search.png` — to be added_ |
