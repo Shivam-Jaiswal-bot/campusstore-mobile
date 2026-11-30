@@ -58,3 +58,8 @@ src/
 | Home (iPhone 17 simulator) | Search (iPhone, Expo Go) |
 | --- | --- |
 | <img src="screenshots/a1-home.png" alt="CampusStore Home screen" width="280" /> | <img src="screenshots/a1-search.jpg" alt="Typing in the search box with the keyboard open" width="280" /> |
+
+## Demo (A1)
+
+[`demo/a1-demo.mp4`](demo/a1-demo.mp4) — 45 s on iPhone (Expo Go): app launch → typing in search →
+ScrollView bounce → Explore tab.
