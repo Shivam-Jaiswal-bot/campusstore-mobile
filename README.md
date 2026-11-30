@@ -55,6 +55,6 @@ src/
 
 ## Screenshots
 
-| Home (iPhone 17 simulator) | Search |
+| Home (iPhone 17 simulator) | Search (iPhone, Expo Go) |
 | --- | --- |
-| <img src="screenshots/a1-home.png" alt="CampusStore Home screen" width="280" /> | _`screenshots/a1-search.png` — to be added_ |
+| <img src="screenshots/a1-home.png" alt="CampusStore Home screen" width="280" /> | <img src="screenshots/a1-search.jpg" alt="Typing in the search box with the keyboard open" width="280" /> |
