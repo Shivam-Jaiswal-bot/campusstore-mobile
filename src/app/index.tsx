@@ -1,11 +1,23 @@
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import CategoryCard from '@/components/CategoryCard';
 import { BottomTabInset } from '@/constants/theme';
+import { categories, type Category } from '@/data/categories';
 
-// Assignment 1 — static CampusStore Home screen.
-// Only core RN primitives: View, Text, TextInput, ScrollView, SafeAreaView, StyleSheet.
+// CampusStore Home.
+// A1: static shell (SafeAreaView, header row, search, ScrollView).
+// A2: controlled search + data-driven category grid.
 export default function HomeScreen() {
+  // Controlled input: React state is the single source of truth for the text.
+  const [searchQuery, setSearchQuery] = useState('');
+  const trimmedQuery = searchQuery.trim();
+
+  const handleCategoryPress = (category: Category) => {
+    Alert.alert(category.name, `Browsing ${category.name} is coming in the next milestone.`);
+  };
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       {/* Header: brand on the left, campus location on the right (flexDirection: 'row') */}
@@ -22,14 +34,35 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* Search area — uncontrolled for A1 (state comes in A2) */}
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search notebooks, snacks, bottles, lamps..."
-          placeholderTextColor="#7A8699"
-          accessibilityLabel="Search campus essentials"
-          returnKeyType="search"
-        />
+        {/* Search area — controlled (value + onChangeText) */}
+        <View style={styles.searchRow}>
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search notebooks, snacks, bottles, lamps..."
+            placeholderTextColor="#7A8699"
+            accessibilityLabel="Search campus essentials"
+            returnKeyType="search"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+          {/* Clear button only exists while there is text */}
+          {searchQuery.length > 0 && (
+            <Pressable
+              onPress={() => setSearchQuery('')}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              hitSlop={8}
+              style={styles.clearButton}>
+              <Text style={styles.clearText}>Clear</Text>
+            </Pressable>
+          )}
+        </View>
+        {/* Preview only — results are not filtered yet (A2 scope). */}
+        {trimmedQuery.length > 0 && (
+          <Text style={styles.searchPreview} numberOfLines={1}>
+            Searching for: {trimmedQuery}
+          </Text>
+        )}
       </View>
 
       <ScrollView
@@ -46,11 +79,17 @@ export default function HomeScreen() {
           </Text>
         </View>
 
+        {/* Data-driven grid: every card comes from the categories array */}
+        <View style={styles.grid}>
+          {categories.map((category) => (
+            <CategoryCard key={category.id} category={category} onPress={handleCategoryPress} />
+          ))}
+        </View>
+
         <View style={styles.infoCard}>
           <Text style={styles.infoTitle}>Browse first, shop smart</Text>
           <Text style={styles.infoText}>
-            Category cards will appear here soon. Explore what is stocked before you walk over to
-            the store.
+            Tap a category to see what is stocked before you walk over to the store.
           </Text>
         </View>
 
@@ -135,13 +174,40 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     textAlign: 'right',
   },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.surface,
+    borderRadius: 12,
+  },
   searchInput: {
+    flex: 1,
     backgroundColor: COLORS.surface,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 12,
     fontSize: 16,
     color: COLORS.textDark,
+  },
+  clearButton: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  clearText: {
+    color: COLORS.navy,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  searchPreview: {
+    color: COLORS.amber,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 14,
   },
   scroll: {
     flex: 1,

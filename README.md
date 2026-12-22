@@ -16,7 +16,7 @@ npx expo start      # press i (iOS), a (Android), w (web) or scan the QR with Ex
 | Tag | Milestone | Status |
 | --- | --- | --- |
 | `assignment-1` | Static Home shell | ✅ Done |
-| `assignment-2` | Controlled search + reusable category grid | ⏳ |
+| `assignment-2` | Controlled search + reusable category grid | ✅ Done |
 | `assignment-3` | Stack + Tabs + dynamic category screen | ⏳ |
 | `assignment-4` | Typed products + filtering + ProductCard | ⏳ |
 | `assignment-5` | FlatList catalog + empty/invalid states | ⏳ |
@@ -33,6 +33,26 @@ npx expo start      # press i (iOS), a (Android), w (web) or scan the QR with Ex
   showing store hours (Flexbox `row` with `flex: 1` items).
 - All styles live in `StyleSheet.create` with one shared colour palette (navy + amber campus theme).
 - Every string sits inside a `<Text>`; there is no raw text inside a `View`.
+
+## Assignment 2 — change summary
+
+- **Controlled search**: `searchQuery` lives in `useState`; the `TextInput` uses `value` + `onChangeText`.
+  A **Clear** button renders only when the input is non-empty, and a `Searching for: …` preview appears
+  when `searchQuery.trim()` is non-empty. Data is intentionally **not filtered** yet.
+- **Typed data**: `src/data/categories.ts` exports `type Category = { id; name; image }` and 5 campus
+  categories (stationery, snacks, study gear, bottles, room essentials).
+- **Reusable card**: `src/components/CategoryCard.tsx` takes `category: Category` and an
+  `onPress(category)` callback; it is an accessible `Pressable` with an image and a text fallback if the
+  image fails to load.
+- **Data-driven grid**: Home renders `categories.map(...)` with `key={category.id}` in a 2-column
+  `flexWrap` grid. Tapping a card shows an `Alert` with that category's name (navigation comes in A3).
+
+### Test scenarios (A2)
+
+1. Type `  pens ` → preview shows `Searching for: pens`; Clear appears. Tap Clear → input and preview vanish.
+2. Type only spaces → Clear is visible but no preview (trimmed query is empty).
+3. All 5 cards come from the array; each tap alerts the matching category name.
+4. A1 header, store hours and scrolling still work.
 
 ## Folder structure (A1)
 
