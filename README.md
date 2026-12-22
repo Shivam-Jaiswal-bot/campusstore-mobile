@@ -20,6 +20,11 @@ npx expo start      # press i (iOS), a (Android), w (web) or scan the QR with Ex
 | `assignment-3` | Stack + Tabs + dynamic category screen | ✅ Done |
 | `assignment-4` | Typed products + filtering + ProductCard | ✅ Done |
 | `assignment-5` | FlatList catalog + empty/invalid states | ✅ Done |
+| `assignment-6` | Supabase project + relational schema | ✅ Done |
+| `assignment-7` | Seed campus catalogue + SQL exercises | ⏳ |
+| `assignment-8` | Secure Data API + Postman verification | ⏳ |
+| `assignment-9` | Expo SDK integration + live Home categories | ⏳ |
+| `assignment-10` | Live category products + robust grid | ⏳ |
 
 ## Assignment 1 — change summary
 
@@ -172,6 +177,55 @@ type Product = {
   image: string;
 };
 ```
+
+## Assignment 6 — Supabase relational schema
+
+The app still uses the local arrays at this milestone; this step only builds the backend.
+
+**Setup (in your own Supabase development project):**
+
+1. Create a project → open **SQL Editor** → run [`database/schema.sql`](database/schema.sql) once
+   (it is re-runnable thanks to `IF NOT EXISTS`).
+2. In **Project Settings → Data API**, make sure the Data API is enabled and `public` is an exposed schema.
+3. Run [`database/constraint-tests.sql`](database/constraint-tests.sql); every NOTICE line should say `PASS`.
+   Each test creates throwaway rows inside a block that is rolled back, so nothing is kept.
+
+**Schema**
+
+```text
+category                               products
+──────────────────────────             ───────────────────────────────────────────
+id          bigint identity PK  ◀──┐   id            bigint identity PK
+name        text  NOT NULL UNIQUE  │   name          text NOT NULL
+image       text  NOT NULL https   │   image         text NOT NULL (https only)
+created_at  timestamptz default    │   quantity      text NOT NULL   (pack size)
+                                   │   price         numeric(10,2) NOT NULL, CHECK >= 0
+                                   └── category_id   bigint NOT NULL FK, ON DELETE RESTRICT
+                                       stock         integer default 0, CHECK >= 0
+                                       is_available  boolean default true
+                                       created_at    timestamptz default now()
+                                       UNIQUE (category_id, name)
+```
+
+**One-to-many relationship:** each product row stores exactly one `category_id`; a category can be
+referenced by many products. The foreign key rejects orphans (a `category_id` that doesn't exist), and
+`ON DELETE RESTRICT` stops a category from being deleted while products still point at it.
+`numeric(10,2)` stores exact money values (no floating-point rounding); `quantity` stays text because
+it is a label such as "750 ml", not a number we calculate with.
+
+**Security:** RLS is enabled on both tables. With RLS on and no policies, client roles see zero rows;
+read-only policies come in A8. No write policies are created for client roles.
+
+**Constraint test results** (verified locally against PostgreSQL 19 / PGlite before submission):
+
+| # | Test | Result |
+| --- | --- | --- |
+| 1 | Negative price | Rejected by `products_price_check` |
+| 2 | `category_id` that doesn't exist | Rejected by `products_category_id_fkey` |
+| 3 | `NULL` category name | Rejected (NOT NULL) |
+| 4 | Duplicate category name | Rejected by `category_name_key` |
+| 5 | Delete a category that has products | Rejected (RESTRICT) |
+| 6 | Insert without an id | Generated identity id assigned |
 
 ## Screenshots
 
