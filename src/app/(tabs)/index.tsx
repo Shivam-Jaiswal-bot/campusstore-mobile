@@ -1,21 +1,81 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import CategoryCard from '@/components/CategoryCard';
 import { BottomTabInset } from '@/constants/theme';
-import { categories, type Category } from '@/data/categories';
+import { toCategory, type Category, type CategoryRow } from '@/types/category';
+import { supabase, supabaseConfigError } from '../../../utils/supabase';
 
 // CampusStore Home.
 // A1: static shell (SafeAreaView, header row, search, ScrollView).
 // A2: controlled search + data-driven category grid.
 // A3: category tap navigates to the dynamic /category/[id] route.
+// A9: categories are fetched live from Supabase (no local fallback).
 export default function HomeScreen() {
   const router = useRouter();
   // Controlled input: React state is the single source of truth for the text.
   const [searchQuery, setSearchQuery] = useState('');
   const trimmedQuery = searchQuery.trim();
+
+  // Live catalogue state. `loading` starts true only when a request will run.
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(supabase !== null);
+  const [requestError, setRequestError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    const client = supabase; // narrowed copy for use inside the async function
+    if (!client) return; // missing config is rendered from supabaseConfigError
+    // Guard against stale updates: if the screen unmounts (or a retry starts)
+    // before the request finishes, the old response is ignored.
+    let active = true;
+
+    const loadCategories = async () => {
+      const { data, error } = await client
+        .from('category')
+        .select('id, name, image') // only the fields the UI needs
+        .order('id', { ascending: true });
+
+      if (!active) return;
+      if (error) {
+        setRequestError(error.message || 'Could not load categories.');
+        setCategories([]);
+      } else {
+        setCategories((data as CategoryRow[]).map(toCategory));
+        setRequestError(null);
+      }
+      setLoading(false);
+    };
+
+    loadCategories().catch((err: unknown) => {
+      if (!active) return;
+      setRequestError(err instanceof Error ? err.message : 'Network request failed.');
+      setCategories([]);
+      setLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]); // runs once per mount, and again only when Retry is pressed
+
+  const handleRetry = () => {
+    setLoading(true);
+    setRequestError(null);
+    setReloadKey((key) => key + 1);
+  };
+
+  const errorMessage = supabaseConfigError ?? requestError;
 
   // router.push runs inside the press callback: navigation happens in response
   // to the user's tap, not during render.
@@ -84,12 +144,40 @@ export default function HomeScreen() {
           </Text>
         </View>
 
-        {/* Data-driven grid: every card comes from the categories array */}
-        <View style={styles.grid}>
-          {categories.map((category) => (
-            <CategoryCard key={category.id} category={category} onPress={handleCategoryPress} />
-          ))}
-        </View>
+        {/* Live grid: loading → error → empty → cards (fetched state only) */}
+        {loading ? (
+          <View style={styles.stateBox}>
+            <ActivityIndicator color={COLORS.navy} />
+            <Text style={styles.stateText}>Loading categories…</Text>
+          </View>
+        ) : errorMessage ? (
+          <View style={styles.stateBox} accessibilityRole="alert">
+            <Text style={styles.stateTitle}>Couldn&apos;t load categories</Text>
+            <Text style={styles.stateText}>{errorMessage}</Text>
+            {!supabaseConfigError && (
+              <Pressable
+                onPress={handleRetry}
+                accessibilityRole="button"
+                accessibilityLabel="Retry loading categories"
+                style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}>
+                <Text style={styles.retryText}>Retry</Text>
+              </Pressable>
+            )}
+          </View>
+        ) : categories.length === 0 ? (
+          <View style={styles.stateBox}>
+            <Text style={styles.stateTitle}>No categories yet</Text>
+            <Text style={styles.stateText}>
+              The campus catalogue is empty. New categories appear here once the store adds them.
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.grid}>
+            {categories.map((category) => (
+              <CategoryCard key={category.id} category={category} onPress={handleCategoryPress} />
+            ))}
+          </View>
+        )}
 
         <View style={styles.infoCard}>
           <Text style={styles.infoTitle}>Browse first, shop smart</Text>
@@ -207,6 +295,41 @@ const styles = StyleSheet.create({
     color: COLORS.amber,
     fontSize: 14,
     fontWeight: '600',
+  },
+  stateBox: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 20,
+    alignItems: 'center',
+    gap: 8,
+  },
+  stateTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.textDark,
+    textAlign: 'center',
+  },
+  stateText: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: COLORS.textMuted,
+    textAlign: 'center',
+  },
+  retryButton: {
+    marginTop: 4,
+    backgroundColor: COLORS.navy,
+    borderRadius: 10,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+  },
+  retryText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  pressed: {
+    opacity: 0.75,
   },
   grid: {
     flexDirection: 'row',

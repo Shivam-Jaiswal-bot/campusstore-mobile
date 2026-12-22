@@ -8,7 +8,8 @@ This is a browsing interface only (no checkout).
 
 ```bash
 npm install
-npx expo start      # press i (iOS), a (Android), w (web) or scan the QR with Expo Go
+cp .env.example .env   # fill in YOUR Supabase project URL + publishable key (from A9 on)
+npx expo start         # press i (iOS), a (Android), w (web) or scan the QR with Expo Go
 ```
 
 ## Milestones
@@ -23,7 +24,7 @@ npx expo start      # press i (iOS), a (Android), w (web) or scan the QR with Ex
 | `assignment-6` | Supabase project + relational schema | ✅ Done |
 | `assignment-7` | Seed campus catalogue + SQL exercises | ✅ Done |
 | `assignment-8` | Secure Data API + Postman verification | ✅ Done |
-| `assignment-9` | Expo SDK integration + live Home categories | ⏳ |
+| `assignment-9` | Expo SDK integration + live Home categories | ✅ Done |
 | `assignment-10` | Live category products + robust grid | ⏳ |
 
 ## Assignment 1 — change summary
@@ -309,6 +310,44 @@ configuration where writes silently succeed (5/6), and refuses to run with a sec
 categories, all products, `category_id=eq.<id>`, `price=lt.100&order=price.asc`), the denied PATCH
 plus a follow-up GET showing the price unchanged, the three verification query results, and the
 `verify-api.mjs` output.
+
+## Assignment 9 — live Home categories
+
+- Installed `@supabase/supabase-js` with `npx expo install`.
+- [`utils/supabase.ts`](utils/supabase.ts) creates **one** client from `EXPO_PUBLIC_SUPABASE_URL` and
+  `EXPO_PUBLIC_SUPABASE_KEY` (publishable key only). If either is missing, the client is `null` and
+  `supabaseConfigError` holds a readable message, so the app shows an error instead of crashing.
+  `.env` is git-ignored; `.env.example` has blank placeholders.
+- `Category` moved to [`src/types/category.ts`](src/types/category.ts). `toCategory` normalizes the
+  database's numeric `id` to a string, because route params are always strings.
+- **Home** fetches `select('id, name, image')` ordered by id inside `useEffect` (once per mount). An
+  `active` flag set to `false` in the cleanup function discards stale responses after unmount or retry.
+  The screen shows four distinct states: **loading** (spinner), **error** (message + Retry; config
+  errors have no Retry), **empty** ("No categories yet") and the **CategoryCard grid** built from
+  fetched state only. There is no fallback to local arrays.
+- Search preview, Clear, tabs and category navigation are unchanged.
+
+**Migration checkpoint (known limitation):** the category screen still uses the A5 local arrays in
+`src/data/`. Those records were re-keyed to the ids that `seed.sql` generates on a fresh project
+(Stationery = `1` … Room Essentials = `5`), so tapping a live category opens the matching local
+products. If your project's ids differ, align them using query Q1. A10 removes the local data.
+
+### Test scenarios (A9)
+
+Verified in the web build against a local mock of the Supabase REST API (same request format), and
+server-rendered without a `.env`:
+
+| # | Scenario | Observed |
+| --- | --- | --- |
+| 1 | API returns categories | Grid renders every fetched category, including one that exists only in the "database" |
+| 2 | API returns HTTP 503 | "Couldn't load categories" + message + Retry; no cards, no local fallback |
+| 3 | Retry after the API recovers | Error clears and the fetched categories render |
+| 4 | API returns `[]` | "No categories yet" |
+| 5 | No `.env` | "Supabase is not configured…" message, no crash |
+| 6 | `/category/1` | Stationery with its local products (ids aligned) |
+
+**To verify against your own project:** rename a category or change its image in Table Editor, then
+reload Home. The change appears without editing source code.
 
 ## Screenshots
 
