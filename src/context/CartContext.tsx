@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 
-import { addItem, decrementItem, getCount } from '@/lib/cart';
+import { addItem, decrementItem, getCount, getTotals } from '@/lib/cart';
 import type { CartItem } from '@/types/cart';
 import type { Product } from '@/types/product';
 
@@ -13,6 +13,8 @@ type CartContextValue = {
   addToCart: (product: Product) => void;
   decrementQuantity: (productId: string) => void;
   getProductCount: (productId: string) => number;
+  totalItems: number; // derived: sum of counts
+  totalAmount: number; // derived: sum of price × count
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -26,9 +28,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const decrementQuantity = (productId: string) =>
     setCartItems((prev) => decrementItem(prev, productId));
   const getProductCount = (productId: string) => getCount(cartItems, productId);
+  // A13 — totals are DERIVED on every render from cartItems (single source of
+  // truth). A separate useState for totals could disagree with the rows.
+  const { totalItems, totalAmount } = getTotals(cartItems);
 
   return (
-    <CartContext.Provider value={{ cartItems, addToCart, decrementQuantity, getProductCount }}>
+    <CartContext.Provider value={{
+        cartItems,
+        addToCart,
+        decrementQuantity,
+        getProductCount,
+        totalItems,
+        totalAmount,
+      }}>
       {children}
     </CartContext.Provider>
   );

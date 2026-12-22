@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { addItem, decrementItem, getCount } from '../src/lib/cart.ts';
+import { addItem, decrementItem, formatAmount, getCount, getTotals } from '../src/lib/cart.ts';
 import type { CartItem } from '../src/types/cart.ts';
 import type { Product } from '../src/types/product.ts';
 
@@ -86,5 +86,34 @@ describe('A12 decrementItem', () => {
     const next = decrementItem(cart, notebook.id);
     assert.equal(getCount(next, notebook.id), 1);
     assert.equal(next[1], cart[1]); // pen row object reused
+  });
+});
+
+describe('A13 getTotals / formatAmount', () => {
+  test('two ₹50 notebooks + one ₹30 pen → 3 items, ₹130.00', () => {
+    const cart = addItem(addItem(addItem([], notebook), notebook), pen);
+    const { totalItems, totalAmount } = getTotals(cart);
+    assert.equal(cart.length, 2); // 2 rows …
+    assert.equal(totalItems, 3); // … but 3 units
+    assert.equal(formatAmount(totalAmount), '₹130.00');
+  });
+
+  test('decrease notebook once → 2 items, ₹80.00', () => {
+    const cart = decrementItem(addItem(addItem(addItem([], notebook), notebook), pen), notebook.id);
+    const { totalItems, totalAmount } = getTotals(cart);
+    assert.equal(totalItems, 2);
+    assert.equal(formatAmount(totalAmount), '₹80.00');
+  });
+
+  test('remove all units → 0 items, ₹0.00 (bar hides at 0)', () => {
+    let cart = addItem(addItem([], notebook), pen);
+    cart = decrementItem(decrementItem(cart, notebook.id), pen.id);
+    assert.deepEqual(getTotals(cart), { totalItems: 0, totalAmount: 0 });
+  });
+
+  test('decimal prices stay exact to two places', () => {
+    const chai = product('9', 'Masala Chai', 12.5);
+    const cart = addItem(addItem(addItem([], chai), chai), chai);
+    assert.equal(formatAmount(getTotals(cart).totalAmount), '₹37.50');
   });
 });

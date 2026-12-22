@@ -36,7 +36,7 @@ npx expo start         # press i (iOS), a (Android), w (web) or scan the QR with
 | `assignment-10` | Live category products + robust grid | ✅ Done |
 | `assignment-11` | Shared cart foundation (Context) | ✅ Done |
 | `assignment-12` | ADD → quantity selector | ✅ Done |
-| `assignment-13` | Floating cart summary | ⏳ |
+| `assignment-13` | Floating cart summary | ✅ Done |
 | `assignment-14` | Interactive cart screen | ⏳ |
 | `assignment-15` | Hardened shopping flow | ⏳ |
 
@@ -473,6 +473,32 @@ no mutation, untouched rows reused). Browser run (web build, mock API):
 | ADD then tap plus 5 times rapidly | count = **6** (also a unit test of 5 queued functional updates) |
 | Decrease an unknown id | Unit test: same array returned, other rows unchanged |
 | Navigate away and back | Stepper still shows 6; other products still show ADD |
+
+## Assignment 13 — floating cart summary
+
+- `getTotals(items)` uses `reduce` to derive `totalItems` (sum of counts) and `totalAmount`
+  (sum of `price × count`). The provider recomputes them from `cartItems` on every render, and they
+  are **never stored** in their own state, so they can't disagree with the rows. `formatAmount` prints
+  `₹` with exactly two decimals.
+- [`src/components/FloatingCartBar.tsx`](src/components/FloatingCartBar.tsx): reusable bar showing the
+  units, the amount and **View Cart ›**. It returns `null` when the basket is empty. It is mounted on
+  Home (above the tab bar) and on the category screen (above the safe area). Both screens add bottom
+  padding while the bar is visible, so it never covers the last product or the tab bar.
+- **View Cart** runs `router.push('/cart')`. [`src/app/cart.tsx`](src/app/cart.tsx) is a minimal
+  placeholder until A14, registered in the root Stack.
+- Removed the temporary A11 `Cart rows` debug line.
+
+### Test results (A13)
+
+`npm test` → 13/13 pass. Browser run (web build, mock API with a ₹50 notebook and a ₹30 pen):
+
+| Acceptance case | Observed |
+| --- | --- |
+| 2 × ₹50 notebook + 1 × ₹30 pen | Bar: **3 items, ₹130.00** |
+| Decrease notebook once | **2 items, ₹80.00** |
+| Remove all units | Bar disappears immediately |
+| View Cart → Back | `/cart` shows `2 items · ₹80.00`; Back keeps the basket; Home's bar shows the same totals |
+| Last item reachable | Scrolled to the end: last card's control bottom 648 px < bar top 687 px |
 
 ## Screenshots
 

@@ -1,8 +1,9 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import FloatingCartBar, { FLOATING_CART_BAR_SPACE } from '@/components/FloatingCartBar';
 import ProductCard from '@/components/ProductCard';
 import { useCart } from '@/context/CartContext';
 import { toCategory, type Category, type CategoryRow } from '@/types/category';
@@ -14,6 +15,7 @@ import { supabase, supabaseConfigError } from '../../../utils/supabase';
 // A10 — category + products come live from Supabase, filtered on the server.
 // A11 — ADD puts the product in the shared cart (CartContext).
 // A12 — cards show ADD or a −/count/+ stepper driven by the context count.
+// A13 — floating cart summary; list reserves space so it never hides the last card.
 
 type LoadState =
   | { status: 'loading' }
@@ -30,7 +32,8 @@ const isValidId = (value: string | undefined): value is string => !!value && /^\
 export default function CategoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { addToCart, decrementQuantity, getProductCount, cartItems } = useCart();
+  const { addToCart, decrementQuantity, getProductCount, cartItems, totalItems } = useCart();
+  const insets = useSafeAreaInsets();
   const [reloadKey, setReloadKey] = useState(0);
 
   // The result remembers WHICH request produced it. When the route id (or the
@@ -188,19 +191,17 @@ export default function CategoryScreen() {
           )
         }
         columnWrapperStyle={styles.columnWrapper}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          // Reserve room for the floating bar so the last row stays reachable.
+          totalItems > 0 && { paddingBottom: FLOATING_CART_BAR_SPACE + insets.bottom + 16 },
+        ]}
         ListHeaderComponent={
           <View style={styles.header}>
             <Text style={styles.title}>{category.name}</Text>
             {/* Count comes from real products, never the layout spacer */}
             <Text style={styles.subtitle}>
               {products.length} {products.length === 1 ? 'item' : 'items'} on the shelf
-            </Text>
-            {/* TEMPORARY (A11 testing aid): rows in the shared cart. Replaced by the
-                floating cart bar in A13. */}
-            <Text style={styles.cartDebug} accessibilityLabel={`${cartItems.length} rows in cart`}>
-              Cart rows: {cartItems.length} · units:{' '}
-              {cartItems.map((item) => `${item.product.name} ×${item.count}`).join(', ') || 'none'}
             </Text>
           </View>
         }
@@ -214,6 +215,7 @@ export default function CategoryScreen() {
           </View>
         }
       />
+      <FloatingCartBar bottomOffset={insets.bottom + 12} />
     </SafeAreaView>
   );
 }
@@ -247,13 +249,6 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 14,
     color: '#55627A',
-  },
-  cartDebug: {
-    fontSize: 12,
-    color: '#1B2A4A',
-    backgroundColor: '#FFF8E1',
-    padding: 6,
-    borderRadius: 6,
   },
   emptyBox: {
     marginTop: 24,

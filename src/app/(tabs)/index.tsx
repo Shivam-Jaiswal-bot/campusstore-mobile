@@ -9,10 +9,12 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import CategoryCard from '@/components/CategoryCard';
+import FloatingCartBar, { FLOATING_CART_BAR_SPACE } from '@/components/FloatingCartBar';
 import { BottomTabInset } from '@/constants/theme';
+import { useCart } from '@/context/CartContext';
 import { toCategory, type Category, type CategoryRow } from '@/types/category';
 import { supabase, supabaseConfigError } from '../../../utils/supabase';
 
@@ -21,8 +23,11 @@ import { supabase, supabaseConfigError } from '../../../utils/supabase';
 // A2: controlled search + data-driven category grid.
 // A3: category tap navigates to the dynamic /category/[id] route.
 // A9: categories are fetched live from Supabase (no local fallback).
+// A13: floating cart summary above the tab bar.
 export default function HomeScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { totalItems } = useCart();
   // Controlled input: React state is the single source of truth for the text.
   const [searchQuery, setSearchQuery] = useState('');
   const trimmedQuery = searchQuery.trim();
@@ -132,7 +137,11 @@ export default function HomeScreen() {
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          // Reserve room for the floating bar so the last content stays reachable.
+          totalItems > 0 && { paddingBottom: BottomTabInset + FLOATING_CART_BAR_SPACE + 24 },
+        ]}
         keyboardShouldPersistTaps="handled">
         {/* Shop by Category — title + intro only (cards arrive in A2) */}
         <View style={styles.section}>
@@ -201,6 +210,7 @@ export default function HomeScreen() {
           </View>
         </View>
       </ScrollView>
+      <FloatingCartBar bottomOffset={insets.bottom + BottomTabInset + 8} />
     </SafeAreaView>
   );
 }

@@ -35,3 +35,23 @@ export function decrementItem(items: CartItem[], productId: string): CartItem[] 
     item.product.id === productId ? { ...item, count: item.count - 1 } : item,
   );
 }
+
+/**
+ * Derived totals — computed from the rows every time, never stored in state,
+ * so they can't drift out of sync with the basket.
+ * totalItems = units (2 notebooks = 2 items, but 1 row).
+ */
+export function getTotals(items: CartItem[]): { totalItems: number; totalAmount: number } {
+  return items.reduce(
+    (totals, item) => ({
+      totalItems: totals.totalItems + item.count,
+      totalAmount: totals.totalAmount + item.product.price * item.count,
+    }),
+    { totalItems: 0, totalAmount: 0 },
+  );
+}
+
+/** ₹ with exactly two decimals, e.g. 130 → "₹130.00". */
+export function formatAmount(amount: number): string {
+  return `₹${amount.toFixed(2)}`;
+}
