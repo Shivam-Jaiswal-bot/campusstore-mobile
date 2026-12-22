@@ -40,7 +40,7 @@ npx expo start         # press i (iOS), a (Android), w (web) or scan the QR with
 | `assignment-14` | Interactive cart screen | ✅ Done |
 | `assignment-15` | Hardened shopping flow | ✅ Done |
 | `assignment-16` | Signup / sign-in form | ✅ Done |
-| `assignment-17` | Supabase Auth | ⏳ |
+| `assignment-17` | Supabase Auth | ✅ Done |
 | `assignment-18` | Protected profile | ⏳ |
 | `assignment-19` | Session persistence + logout | ⏳ |
 | `assignment-20` | Integrated milestone | ⏳ |
@@ -645,6 +645,43 @@ passwords). Browser run (web build):
 | Password fields | Rendered as `type="password"` (masked) |
 | Valid sign-in / signup | Local "not signed in" notice, no request |
 | Keyboard on a small phone | Check on device: `KeyboardAvoidingView` + scroll keep Submit reachable |
+
+## Assignment 17 — Supabase Auth
+
+- The account screen reuses `utils/supabase.ts` (public URL + publishable key). A missing client shows
+  the configuration message instead of a request.
+- **Signup:** `supabase.auth.signUp({ email, password, options: { data: { full_name } } })`.
+  **Sign-in:** `supabase.auth.signInWithPassword({ email, password })`. Passwords go only to Supabase
+  Auth. They are never stored in our tables and never logged; the screen has no `console` calls.
+- [`src/lib/auth-result.ts`](src/lib/auth-result.ts) (unit-tested) decides the outcome. **Only a
+  response with a real `session` counts as signed in.** A `user` without a session (email confirmation
+  enabled) shows a "confirm your email — you are not signed in yet" message and grants no access.
+  Errors map to short messages (wrong credentials, offline, duplicate account, rate limit).
+- **Duplicate submissions are blocked** two ways: a `useRef` flag flips synchronously (so a second tap
+  in the same frame is ignored), and `pending` state disables the button and shows a spinner with
+  "Creating account…" / "Signing in…". Mode switching is blocked while a request is pending.
+- On success, the passwords are cleared and the app runs `router.replace('/profile')`.
+  `src/app/profile.tsx` is a temporary placeholder until A18.
+
+**Supabase project setting for class testing:** Authentication → Providers → Email → turn **Confirm
+email** off in your *development* project, so signups get an immediate session. Never do this in
+production. With it on, the app correctly shows the confirmation message instead.
+
+### Test results (A17)
+
+`npm test` → 39/39 pass (7 new auth-outcome cases). Browser run (web build) against a local mock of the
+Supabase Auth API that uses the real SDK request/response format, with each call delayed 1.5 s:
+
+| Acceptance case | Observed |
+| --- | --- |
+| New account, immediate session | Navigated to `/profile` (`replace`) |
+| Triple press during the pending request | "Creating account…" shown; the mock received exactly **1** signup request |
+| Wrong password | "Email or password is incorrect."; stays on the form |
+| Offline (auth server stopped) | "Can't reach the server. Check your connection and try again."; stays on the form |
+| Signup with confirmation required (user, no session) | Confirmation notice, no navigation, no access |
+
+**Still to verify in your Supabase project:** the new test user appears under Authentication → Users
+with `full_name` in its metadata.
 
 ## Screenshots
 

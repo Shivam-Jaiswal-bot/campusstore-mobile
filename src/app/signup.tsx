@@ -1,6 +1,7 @@
 import { Stack, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,55 +14,95 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { interpretAuthResponse, friendlyAuthError } from '@/lib/auth-result';
 import {
   hasErrors,
+  normalizeAuthValues,
   validateAuthForm,
   type AuthFormErrors,
   type AuthFormValues,
   type AuthMode,
 } from '@/lib/auth-validation';
+import { supabase, supabaseConfigError } from '../../utils/supabase';
 
 const EMPTY_FORM: AuthFormValues = { fullName: '', email: '', password: '', confirmPassword: '' };
 
 // A16 — one account screen with two modes. All inputs are controlled; the mode
 // decides which fields exist and which rules apply.
+// A17 — valid forms are sent to Supabase Auth; only a real session signs in.
 export default function AccountScreen() {
   const router = useRouter();
   const [mode, setMode] = useState<AuthMode>('signup');
   const [values, setValues] = useState<AuthFormValues>(EMPTY_FORM);
   const [errors, setErrors] = useState<AuthFormErrors>({});
   const [notice, setNotice] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  // A ref flips synchronously, so a second tap in the same frame is ignored
+  // even before React re-renders with pending = true.
+  const inFlight = useRef(false);
 
   const isSignup = mode === 'signup';
 
   const setField = (field: keyof AuthFormValues) => (text: string) => {
     setValues((prev) => ({ ...prev, [field]: text }));
     setNotice(null);
+    setAuthError(null);
   };
 
+  const clearPasswords = () => setValues((prev) => ({ ...prev, password: '', confirmPassword: '' }));
+
   const switchMode = (next: AuthMode) => {
-    if (next === mode) return;
+    if (next === mode || pending) return;
     setMode(next);
     // Never carry a password or stale error from one mode into the other.
     setValues((prev) => ({ ...prev, password: '', confirmPassword: '' }));
     setErrors({});
     setNotice(null);
+    setAuthError(null);
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (inFlight.current) return; // duplicate press while a request is pending
     const nextErrors = validateAuthForm(mode, values);
     setErrors(nextErrors);
-    if (hasErrors(nextErrors)) {
-      setNotice(null);
+    setNotice(null);
+    setAuthError(null);
+    if (hasErrors(nextErrors)) return;
+
+    const client = supabase;
+    if (!client) {
+      setAuthError(supabaseConfigError);
       return;
     }
-    // A16 milestone: a valid form is NOT a signed-in user. Only a local,
-    // non-sensitive message — no request is sent yet.
-    setNotice(
-      isSignup
-        ? 'Form looks good. Account creation is connected in the next milestone — you are not signed in.'
-        : 'Form looks good. Sign-in is connected in the next milestone — you are not signed in.',
-    );
+
+    const { fullName, email, password } = normalizeAuthValues(values);
+    inFlight.current = true;
+    setPending(true);
+    try {
+      // Passwords go only to Supabase Auth — never into our own tables or logs.
+      const response = isSignup
+        ? await client.auth.signUp({ email, password, options: { data: { full_name: fullName } } })
+        : await client.auth.signInWithPassword({ email, password });
+
+      const outcome = interpretAuthResponse(response);
+      if (outcome.kind === 'signed-in') {
+        clearPasswords();
+        router.replace('/profile');
+      } else if (outcome.kind === 'confirmation-required') {
+        clearPasswords();
+        setNotice(
+          'Account created, but this project requires email confirmation. Confirm your email, then sign in. You are not signed in yet.',
+        );
+      } else {
+        setAuthError(outcome.message);
+      }
+    } catch (error) {
+      setAuthError(friendlyAuthError(error)); // e.g. offline
+    } finally {
+      inFlight.current = false;
+      setPending(false);
+    }
   };
 
   return (
@@ -152,11 +193,32 @@ export default function AccountScreen() {
 
           <Pressable
             onPress={handleSubmit}
+            disabled={pending}
             accessibilityRole="button"
             accessibilityLabel={isSignup ? 'Create account' : 'Sign in'}
-            style={({ pressed }) => [styles.submit, pressed && styles.pressed]}>
-            <Text style={styles.submitText}>{isSignup ? 'Create account' : 'Sign in'}</Text>
+            accessibilityState={{ disabled: pending, busy: pending }}
+            style={({ pressed }) => [
+              styles.submit,
+              pressed && styles.pressed,
+              pending && styles.submitPending,
+            ]}>
+            {pending ? (
+              <View style={styles.pendingRow}>
+                <ActivityIndicator color="#FFFFFF" />
+                <Text style={styles.submitText}>
+                  {isSignup ? 'Creating account…' : 'Signing in…'}
+                </Text>
+              </View>
+            ) : (
+              <Text style={styles.submitText}>{isSignup ? 'Create account' : 'Sign in'}</Text>
+            )}
           </Pressable>
+
+          {authError && (
+            <Text style={styles.authError} accessibilityRole="alert" accessibilityLiveRegion="polite">
+              {authError}
+            </Text>
+          )}
 
           {notice && (
             <Text style={styles.notice} accessibilityLiveRegion="polite">
@@ -237,6 +299,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   submitText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+  submitPending: { opacity: 0.7 },
+  pendingRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  authError: {
+    backgroundColor: '#FDECEA',
+    borderRadius: 10,
+    padding: 12,
+    color: '#B3261E',
+    fontSize: 14,
+    fontWeight: '600',
+  },
   pressed: { opacity: 0.8 },
   notice: {
     backgroundColor: '#FFF8E1',
