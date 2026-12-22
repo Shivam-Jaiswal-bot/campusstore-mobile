@@ -1,6 +1,9 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { Platform } from 'react-native';
 
 // A9 — one shared Supabase client for the whole app.
+// A19 — session persistence + token refresh.
 // EXPO_PUBLIC_* variables are inlined into the JS bundle at build time, so only
 // the PUBLIC project URL and PUBLISHABLE key may ever go here (never a
 // secret/service-role key or the database password).
@@ -19,6 +22,13 @@ export const supabase: SupabaseClient | null =
   url && key
     ? createClient(url, key, {
         auth: {
+          // A19: the SDK owns the session. On native it is saved through the
+          // AsyncStorage adapter; on web the SDK keeps its default behaviour
+          // (localStorage in the browser, memory during server rendering),
+          // because AsyncStorage's web build touches `window` during SSR.
+          storage: Platform.OS === 'web' ? undefined : AsyncStorage,
+          persistSession: true,
+          autoRefreshToken: true,
           // No browser redirect URL to read a session from on native.
           detectSessionInUrl: false,
         },

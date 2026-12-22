@@ -42,7 +42,7 @@ npx expo start         # press i (iOS), a (Android), w (web) or scan the QR with
 | `assignment-16` | Signup / sign-in form | ✅ Done |
 | `assignment-17` | Supabase Auth | ✅ Done |
 | `assignment-18` | Protected profile | ✅ Done |
-| `assignment-19` | Session persistence + logout | ⏳ |
+| `assignment-19` | Session persistence + logout | ✅ Done |
 | `assignment-20` | Integrated milestone | ⏳ |
 
 ## Assignment 1 — change summary
@@ -724,6 +724,70 @@ Supabase Auth mock:
 | Token revoked on the server (local session still present) | `getUser` rejected → "Please sign in again" + Sign In, no private data |
 | User with no `full_name` | `N` · "CampusStore member" · email |
 | Switch from account A to B | Shows only B; no stale A data |
+
+## Assignment 19 — session persistence and logout
+
+- **Persistence** ([`utils/supabase.ts`](utils/supabase.ts)): `persistSession: true`,
+  `autoRefreshToken: true`, and `storage: AsyncStorage` on native
+  (`@react-native-async-storage/async-storage`, installed with `npx expo install`). On web the SDK
+  keeps its default behaviour (browser localStorage, memory during server rendering). The **SDK owns
+  the session**: the app never stores an `isLoggedIn` flag, a token or a password itself.
+- **Token refresh lifecycle** ([`src/app/_layout.tsx`](src/app/_layout.tsx)): on native an `AppState`
+  listener calls `startAutoRefresh()` in the foreground and `stopAutoRefresh()` in the background, and
+  is removed on cleanup.
+- **Re-check on every focus** (`useFocusEffect` in [`src/app/profile.tsx`](src/app/profile.tsx)):
+  Back, deep links and returning from other screens all re-run `getSession` → `getUser`.
+- **Logout:** `supabase.auth.signOut({ scope: 'local' })`, guarded by a synchronous ref plus a disabled
+  "Signing out…" button. On success: clear the in-memory basket, drop the user data,
+  `router.replace('/signup')`. Guest browsing stays available.
+
+### What logout failure really means (SDK behaviour checked in auth-js 2.121 source)
+
+`signOut({ scope: 'local' })` **removes the session from this device first**, then asks the server to
+revoke the refresh token. A network or 5xx failure therefore returns an `error` even though this
+device is already signed out. [`src/lib/sign-out.ts`](src/lib/sign-out.ts) (unit-tested) decides the
+outcome from **whether a local session still exists** afterwards:
+
+| After `signOut` | Outcome | UI |
+| --- | --- | --- |
+| no error, no session | signed out | → `/signup`, basket cleared |
+| error, no session | signed out locally; server revoke unconfirmed | → `/signup` with *"You're signed out on this device, but the server couldn't be reached…"* |
+| session still present | **failed** | Error on the profile, still signed in, button re-enabled; never claims success |
+
+### Bug found and fixed during testing
+
+A double tap on **Sign out** sent **2** logout requests: both taps ran before React re-rendered with
+`signingOut = true`. Fixed with a `useRef` in-flight flag (the same pattern as the A17 form).
+Re-test: 3 rapid taps → 1 request.
+
+### Session persistence ≠ cart persistence
+
+The *session* is persisted by the auth SDK and survives a restart. The *cart* is in-memory React state
+(A11–A15): it resets on a cold restart and is **deliberately cleared on logout**, so the next shopper
+on a shared phone never sees the previous basket.
+
+**Security note:** AsyncStorage is unencrypted app storage. That is fine for a classroom project, but
+it is not a complete production solution. A production app would keep the refresh token in the
+platform keychain (e.g. `expo-secure-store` with a chunking adapter) and still rely on RLS on the
+server.
+
+### Test results (A19)
+
+`npm test` → 50/50 pass (4 new sign-out cases). Browser run (web build) against the local Supabase Auth
+mock:
+
+| Acceptance case | Observed |
+| --- | --- |
+| Sign in, full page reload (≈ app reopen), open profile | Still signed in; profile shows the same user |
+| Sign out | → `/signup`; basket (2 items) cleared; Back → Home, not the profile |
+| Deep link to `/profile` after sign out | Redirected to `/signup`; no private data |
+| 3 rapid taps on Sign out (1.5 s delay) | "Signing out…" shown; **1** logout request |
+| Server logout fails (HTTP 503) | Honest "signed out on this device, server unconfirmed" notice; basket cleared; guest catalogue still works |
+| Second account after logout | Profile shows only `SI · Sara Iyer`; nothing from the previous account |
+| Leftover session whose user no longer exists on the server | "Please sign in again" |
+
+**Still to verify on a phone (Expo Go):** force-quit and reopen with AsyncStorage; foreground and
+background token refresh.
 
 ## Screenshots
 

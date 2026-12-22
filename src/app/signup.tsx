@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { interpretAuthResponse, friendlyAuthError } from '@/lib/auth-result';
+import { SIGNED_OUT_UNCONFIRMED_NOTICE } from '@/lib/sign-out';
 import {
   hasErrors,
   normalizeAuthValues,
@@ -32,10 +33,14 @@ const EMPTY_FORM: AuthFormValues = { fullName: '', email: '', password: '', conf
 // A17 — valid forms are sent to Supabase Auth; only a real session signs in.
 export default function AccountScreen() {
   const router = useRouter();
+  const { notice: noticeParam } = useLocalSearchParams<{ notice?: string }>();
   const [mode, setMode] = useState<AuthMode>('signup');
   const [values, setValues] = useState<AuthFormValues>(EMPTY_FORM);
   const [errors, setErrors] = useState<AuthFormErrors>({});
-  const [notice, setNotice] = useState<string | null>(null);
+  // A19: an honest message after a logout whose server step failed.
+  const [notice, setNotice] = useState<string | null>(
+    noticeParam === 'signed-out-unconfirmed' ? SIGNED_OUT_UNCONFIRMED_NOTICE : null,
+  );
   const [authError, setAuthError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   // A ref flips synchronously, so a second tap in the same frame is ignored

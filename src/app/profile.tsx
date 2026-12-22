@@ -1,9 +1,11 @@
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useCart } from '@/context/CartContext';
 import { classifyAuthFailure, toProfileView, type ProfileView } from '@/lib/profile';
+import { interpretSignOut } from '@/lib/sign-out';
 import { supabase, supabaseConfigError } from '../../utils/supabase';
 
 // A18 — protected profile.
@@ -11,6 +13,8 @@ import { supabase, supabaseConfigError } from '../../utils/supabase';
 // 2. getUser: ask the AUTH SERVER who this token belongs to (a stored session
 //    could be expired or revoked). Only a server-confirmed user is displayed.
 // The route guard is UX only — database access is still enforced by RLS.
+// A19 — the check re-runs every time the screen gains focus (Back, deep link,
+// returning from another screen), and the screen offers Sign out.
 
 type ProfileState =
   | { status: 'checking' }
@@ -20,16 +24,31 @@ type ProfileState =
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const { clearCart } = useCart();
   const [reloadKey, setReloadKey] = useState(0);
+  // Bumped on every focus; 0 means "not focused yet" (also during SSR).
+  const [focusKey, setFocusKey] = useState(0);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
+  // State alone let two taps in the same frame both start a logout (observed:
+  // 2 requests). A ref flips synchronously, so the second tap is ignored.
+  const signOutInFlight = useRef(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      setFocusKey((k) => k + 1);
+    }, []),
+  );
   // Each result is tagged with the attempt that produced it; a Retry shows
   // "checking" again and never re-displays the previous user's details.
-  const [result, setResult] = useState<{ attempt: number; state: ProfileState } | null>(null);
+  const [result, setResult] = useState<{ attempt: string; state: ProfileState } | null>(null);
+  const attemptKey = `${reloadKey}:${focusKey}`;
 
   useEffect(() => {
     const client = supabase;
-    if (!client) return; // config error is derived during render
-    let active = true; // no state updates after unmount
-    const attempt = reloadKey;
+    if (!client || focusKey === 0) return; // config error is derived during render
+    let active = true; // no state updates after unmount / blur
+    const attempt = `${reloadKey}:${focusKey}`;
     const finish = (state: ProfileState) => {
       if (active) setResult({ attempt, state });
     };
@@ -64,11 +83,11 @@ export default function ProfileScreen() {
     return () => {
       active = false;
     };
-  }, [reloadKey, router]);
+  }, [reloadKey, focusKey, router]);
 
   const state: ProfileState = supabaseConfigError
     ? { status: 'error', kind: 'config', message: supabaseConfigError }
-    : result?.attempt === reloadKey
+    : result?.attempt === attemptKey
       ? result.state
       : { status: 'checking' };
 
@@ -113,6 +132,42 @@ export default function ProfileScreen() {
     );
   }
 
+  const handleSignOut = async () => {
+    const client = supabase;
+    if (!client || signOutInFlight.current) return;
+    signOutInFlight.current = true;
+    setSigningOut(true);
+    setSignOutError(null);
+    let outcome: ReturnType<typeof interpretSignOut>;
+    try {
+      let error: { message?: string } | null = null;
+      try {
+        ({ error } = await client.auth.signOut({ scope: 'local' }));
+      } catch (thrown) {
+        error = thrown instanceof Error ? thrown : { message: String(thrown) };
+      }
+      // Judge by what is actually left on this device (see src/lib/sign-out.ts).
+      const { data } = await client.auth.getSession();
+      outcome = interpretSignOut(error, Boolean(data.session));
+    } catch {
+      outcome = interpretSignOut(null, true); // cannot confirm → do not claim success
+    } finally {
+      signOutInFlight.current = false;
+      setSigningOut(false);
+    }
+    if (outcome.kind === 'failed') {
+      setSignOutError(outcome.message);
+      return;
+    }
+    clearCart(); // the next shopper must not see this basket
+    setResult({ attempt: attemptKey, state: { status: 'redirecting' } }); // drop user data
+    router.replace(
+      outcome.kind === 'signed-out-server-unconfirmed'
+        ? { pathname: '/signup', params: { notice: 'signed-out-unconfirmed' } }
+        : '/signup',
+    );
+  };
+
   const { profile } = state;
   return (
     <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
@@ -129,6 +184,29 @@ export default function ProfileScreen() {
         </View>
 
         <PrimaryButton label="Continue shopping" onPress={() => router.navigate('/')} />
+
+        <Pressable
+          onPress={handleSignOut}
+          disabled={signingOut}
+          accessibilityRole="button"
+          accessibilityLabel="Sign out"
+          accessibilityState={{ disabled: signingOut, busy: signingOut }}
+          style={({ pressed }) => [styles.signOut, (pressed || signingOut) && styles.pressed]}>
+          {signingOut ? (
+            <View style={styles.pendingRow}>
+              <ActivityIndicator color="#B3261E" />
+              <Text style={styles.signOutText}>Signing out…</Text>
+            </View>
+          ) : (
+            <Text style={styles.signOutText}>Sign out</Text>
+          )}
+        </Pressable>
+
+        {signOutError && (
+          <Text style={styles.signOutError} accessibilityRole="alert" accessibilityLiveRegion="polite">
+            {signOutError}
+          </Text>
+        )}
       </View>
     </SafeAreaView>
   );
@@ -209,6 +287,26 @@ const styles = StyleSheet.create({
   },
   buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
   pressed: { opacity: 0.8 },
+  signOut: {
+    alignSelf: 'stretch',
+    marginTop: 4,
+    borderWidth: 1,
+    borderColor: '#B3261E',
+    borderRadius: 12,
+    paddingVertical: 13,
+    alignItems: 'center',
+  },
+  signOutText: { color: '#B3261E', fontSize: 16, fontWeight: '800' },
+  pendingRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  signOutError: {
+    alignSelf: 'stretch',
+    backgroundColor: '#FDECEA',
+    borderRadius: 10,
+    padding: 12,
+    color: '#B3261E',
+    fontSize: 14,
+    fontWeight: '600',
+  },
   link: { padding: 8 },
   linkText: { color: '#1B2A4A', fontWeight: '700' },
 });
