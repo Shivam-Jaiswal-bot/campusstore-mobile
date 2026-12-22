@@ -25,6 +25,7 @@ import { supabase, supabaseConfigError } from '../../../utils/supabase';
 // A9: categories are fetched live from Supabase (no local fallback).
 // A13: floating cart summary above the tab bar.
 // A16: account entry in the header.
+// A18: the account button opens the protected profile (guests are redirected to sign in).
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -105,7 +106,7 @@ export default function HomeScreen() {
           </View>
 
           <Pressable
-            onPress={() => router.push('/signup')}
+            onPress={() => router.push('/profile')}
             accessibilityRole="button"
             accessibilityLabel="Account"
             hitSlop={8}

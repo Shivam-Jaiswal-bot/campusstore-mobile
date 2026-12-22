@@ -41,7 +41,7 @@ npx expo start         # press i (iOS), a (Android), w (web) or scan the QR with
 | `assignment-15` | Hardened shopping flow | ✅ Done |
 | `assignment-16` | Signup / sign-in form | ✅ Done |
 | `assignment-17` | Supabase Auth | ✅ Done |
-| `assignment-18` | Protected profile | ⏳ |
+| `assignment-18` | Protected profile | ✅ Done |
 | `assignment-19` | Session persistence + logout | ⏳ |
 | `assignment-20` | Integrated milestone | ⏳ |
 
@@ -682,6 +682,48 @@ Supabase Auth API that uses the real SDK request/response format, with each call
 
 **Still to verify in your Supabase project:** the new test user appears under Authentication → Users
 with `full_name` in its metadata.
+
+## Assignment 18 — protected profile
+
+[`src/app/profile.tsx`](src/app/profile.tsx) checks access in two steps, inside an effect with an
+`active` cleanup flag (no state updates after unmount):
+
+1. **`supabase.auth.getSession()`**: is there a local session? None → `router.replace('/signup')`.
+   The guest only ever sees "Checking your session…"; no private UI is rendered, and Back cannot
+   return to the profile.
+2. **`supabase.auth.getUser()`**: asks the **Auth server** who the token belongs to. A stored session
+   can be expired or revoked, so only a server-confirmed user is displayed.
+
+| State | UI |
+| --- | --- |
+| checking / redirecting | Spinner + "Checking your session…" |
+| ready | Initials avatar, full name, email, member-since date, Continue shopping |
+| network failure (fetch error / 5xx) | "Couldn't load your profile" + **Retry** (fresh check; old data never re-shown) |
+| expired / invalid / revoked session | "Please sign in again" + **Sign In** |
+| missing env config | Configuration message |
+
+[`src/lib/profile.ts`](src/lib/profile.ts) (unit-tested) builds the view: initials from first and last
+name, falling back to the email and then "?"; "CampusStore member" when `full_name` is missing or not
+a string; "Unknown" for a missing or invalid date. `user_metadata` is user-editable, so it is used
+**for display only, never for access decisions**. The route guard is a UX feature; the database is
+still protected by RLS (A8).
+
+Home's **Account** button now opens `/profile`. Guests are sent to sign in; signed-in users see their
+profile.
+
+### Test results (A18)
+
+`npm test` → 46/46 pass (7 new profile-helper cases). Browser run (web build) against the local
+Supabase Auth mock:
+
+| Acceptance case | Observed |
+| --- | --- |
+| Guest taps Account | Lands on `/signup`; private UI never rendered (polled every 20 ms) |
+| Sign up "Priya K Sharma" | Profile shows `PS`, the name, the email and "22 Dec 2026" |
+| Offline, then Retry after reconnect | "Couldn't load your profile" + Retry → profile recovered |
+| Token revoked on the server (local session still present) | `getUser` rejected → "Please sign in again" + Sign In, no private data |
+| User with no `full_name` | `N` · "CampusStore member" · email |
+| Switch from account A to B | Shows only B; no stale A data |
 
 ## Screenshots
 
