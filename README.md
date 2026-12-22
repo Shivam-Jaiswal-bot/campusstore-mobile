@@ -19,7 +19,7 @@ npx expo start      # press i (iOS), a (Android), w (web) or scan the QR with Ex
 | `assignment-2` | Controlled search + reusable category grid | ✅ Done |
 | `assignment-3` | Stack + Tabs + dynamic category screen | ✅ Done |
 | `assignment-4` | Typed products + filtering + ProductCard | ✅ Done |
-| `assignment-5` | FlatList catalog + empty/invalid states | ⏳ |
+| `assignment-5` | FlatList catalog + empty/invalid states | ✅ Done |
 
 ## Assignment 1 — change summary
 
@@ -33,6 +33,13 @@ npx expo start      # press i (iOS), a (Android), w (web) or scan the QR with Ex
   showing store hours (Flexbox `row` with `flex: 1` items).
 - All styles live in `StyleSheet.create` with one shared colour palette (navy + amber campus theme).
 - Every string sits inside a `<Text>`; there is no raw text inside a `View`.
+
+### Test scenarios (A1)
+
+1. App launches → Home shows header, search bar and the "Shop by Category" section with no crash.
+2. Tap the search box → keyboard opens and typing works (uncontrolled).
+3. Small phone / landscape → text stays readable and the content scrolls.
+4. The Home and Explore tabs both still open.
 
 ## Assignment 2 — change summary
 
@@ -96,24 +103,75 @@ npx expo start      # press i (iOS), a (Android), w (web) or scan the QR with Ex
 3. Prices show as `₹60`, `₹950`, … while `price` stays a number in data.
 4. `/category/999` → "Category not found"; Back, tabs and Home search still work.
 
-## Folder structure (A1)
+## Assignment 5 — change summary
+
+- The category screen now renders products with a **FlatList**: `data={categoryProducts}`,
+  `renderItem={({ item }) => …}`, `keyExtractor={(item) => item.id}`, `numColumns={2}` and
+  `columnWrapperStyle` for even spacing. Cards use a fixed 48.5% cell width, so a lone last card in an
+  odd-sized category keeps the same size instead of stretching.
+- **ListHeaderComponent** shows the category title and live item count.
+- **ListEmptyComponent** explains that a *valid* category has no products.
+- An **unknown ID** renders a separate full-screen "Category not found" view with a Back to Home button.
+- ADD still shows only the product-specific placeholder alert.
+
+### Test scenarios (A5)
+
+| # | Scenario | Expected |
+| --- | --- | --- |
+| 1 | Open each of the 5 categories | Correct title, count and only matching products, 2 per row |
+| 2 | Open Stationery (3 items, odd) | Third card same width as the others, left-aligned |
+| 3 | Temporarily add a category with no products (verified with a `test-empty` category, then removed) | "Nothing on this shelf yet" empty message |
+| 4 | Open `/category/999` | Different "Category not found" screen with Back to Home |
+| 5 | ADD on any card | Alert names that product; nothing else changes |
+| 6 | Back / tabs / Home search preview / Clear | All A1–A4 behaviour still works |
+
+## Navigation flow (A5)
+
+```text
+Root Stack (src/app/_layout.tsx)
+├── (tabs)  — native tabs, header hidden
+│   ├── Home      /          search preview + category grid ──tap card──┐
+│   └── Explore   /explore                                              │
+└── category/[id] /category/:id  ◀── router.push({ pathname: '/category/[id]', params: { id } })
+        ├── valid id, products  → FlatList grid (2 columns) → ADD alert
+        ├── valid id, 0 products → ListEmptyComponent
+        └── unknown id          → "Category not found" → Back to Home
+```
+
+## Folder structure (A5)
 
 ```text
 src/
   app/
-    _layout.tsx     # root layout (native tabs from the Expo template)
-    index.tsx       # CampusStore Home (A1)
-    explore.tsx     # Explore tab (template, kept for A3)
-  components/       # template components
-  constants/theme.ts
+    _layout.tsx            # root Stack
+    (tabs)/
+      _layout.tsx          # native tabs (Home, Explore)
+      index.tsx            # Home: controlled search + category grid
+      explore.tsx          # Explore tab (template)
+    category/
+      [id].tsx             # one dynamic screen for every category
+  components/
+    CategoryCard.tsx       # reusable category card (category + onPress)
+    ProductCard.tsx        # reusable product card (product + onAdd)
+  data/
+    categories.ts          # Category type + 5 categories
+    products.ts            # Product type + 12 products
 ```
 
-## Test scenarios (A1)
+## TypeScript models (A5)
 
-1. App launches → Home shows header, search bar and the "Shop by Category" section with no crash.
-2. Tap the search box → keyboard opens and typing works (uncontrolled).
-3. Small phone / landscape → text stays readable and the content scrolls.
-4. The Home and Explore tabs both still open.
+```ts
+type Category = { id: string; name: string; image: string };
+
+type Product = {
+  id: string;
+  categoryId: string; // → Category.id (one category, many products)
+  name: string;
+  price: number;      // numeric; ₹ added in the UI
+  quantity: string;   // pack size, e.g. "750 ml"
+  image: string;
+};
+```
 
 ## Screenshots
 
