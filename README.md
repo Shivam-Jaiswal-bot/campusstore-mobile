@@ -37,7 +37,7 @@ npx expo start         # press i (iOS), a (Android), w (web) or scan the QR with
 | `assignment-11` | Shared cart foundation (Context) | ✅ Done |
 | `assignment-12` | ADD → quantity selector | ✅ Done |
 | `assignment-13` | Floating cart summary | ✅ Done |
-| `assignment-14` | Interactive cart screen | ⏳ |
+| `assignment-14` | Interactive cart screen | ✅ Done |
 | `assignment-15` | Hardened shopping flow | ⏳ |
 
 ## Assignment 1 — change summary
@@ -499,6 +499,33 @@ no mutation, untouched rows reused). Browser run (web build, mock API):
 | Remove all units | Bar disappears immediately |
 | View Cart → Back | `/cart` shows `2 items · ₹80.00`; Back keeps the basket; Home's bar shows the same totals |
 | Last item reachable | Scrolled to the end: last card's control bottom 648 px < bar top 687 px |
+
+## Assignment 14 — interactive cart screen
+
+- [`src/app/cart.tsx`](src/app/cart.tsx) replaces the placeholder with a **FlatList** of unique rows,
+  keyed by `product.id`. [`CartRow`](src/components/CartRow.tsx) shows the image, name, pack size,
+  unit price, count stepper, line total (`price × count`) and **Remove**.
+- The rows reuse the context's `addToCart`/`decrementQuantity`. New provider actions are
+  `removeFromCart(productId)` (pure `removeItem`) and `clearCart()`; the rows hold no cart logic.
+- **Clear cart** asks for confirmation first ([`src/lib/confirm.ts`](src/lib/confirm.ts): a two-button
+  `Alert` on native, the browser's `confirm` on web, because react-native-web's `Alert` has no
+  buttons). Cancel changes nothing.
+- The footer shows units and total from the same derived `totalItems`/`totalAmount`. When the last row
+  goes, the screen switches to **Your cart is empty** with a **Start Shopping** button. No stale total
+  or checkout button remains (there is no checkout in this set).
+
+### Test results (A14)
+
+`npm test` → 16/16 pass. Browser run (web build, mock API; the confirm dialog was stubbed in the
+page, so no real dialog opened):
+
+| Acceptance case | Observed |
+| --- | --- |
+| ₹80 × 2 + ₹25 × 3 | 2 rows, **5 items**, line totals ₹160.00 / ₹75.00, **₹235.00** |
+| Remove the ₹80 row | Only Roasted Peanuts remains, **₹75.00** |
+| Cancel Clear Cart | Confirm asked once; rows and total unchanged |
+| Confirm Clear Cart | Empty view + Start Shopping, no total; floating bar hidden |
+| Start Shopping → catalogue | Home with no bar; both products show **ADD** again |
 
 ## Screenshots
 

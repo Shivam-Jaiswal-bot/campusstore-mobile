@@ -55,3 +55,10 @@ export function getTotals(items: CartItem[]): { totalItems: number; totalAmount:
 export function formatAmount(amount: number): string {
   return `₹${amount.toFixed(2)}`;
 }
+
+/** Remove a whole row regardless of its count. Unknown ids are a no-op. */
+export function removeItem(items: CartItem[], productId: string): CartItem[] {
+  return items.some((item) => item.product.id === productId)
+    ? items.filter((item) => item.product.id !== productId)
+    : items;
+}

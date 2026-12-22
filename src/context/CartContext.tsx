@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 
-import { addItem, decrementItem, getCount, getTotals } from '@/lib/cart';
+import { addItem, decrementItem, getCount, getTotals, removeItem } from '@/lib/cart';
 import type { CartItem } from '@/types/cart';
 import type { Product } from '@/types/product';
 
@@ -12,6 +12,8 @@ type CartContextValue = {
   cartItems: CartItem[];
   addToCart: (product: Product) => void;
   decrementQuantity: (productId: string) => void;
+  removeFromCart: (productId: string) => void;
+  clearCart: () => void;
   getProductCount: (productId: string) => number;
   totalItems: number; // derived: sum of counts
   totalAmount: number; // derived: sum of price × count
@@ -27,6 +29,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const addToCart = (product: Product) => setCartItems((prev) => addItem(prev, product));
   const decrementQuantity = (productId: string) =>
     setCartItems((prev) => decrementItem(prev, productId));
+  // A14 — row removal and clearing live here, not in list items.
+  const removeFromCart = (productId: string) =>
+    setCartItems((prev) => removeItem(prev, productId));
+  const clearCart = () => setCartItems([]);
   const getProductCount = (productId: string) => getCount(cartItems, productId);
   // A13 — totals are DERIVED on every render from cartItems (single source of
   // truth). A separate useState for totals could disagree with the rows.
@@ -37,6 +43,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
         cartItems,
         addToCart,
         decrementQuantity,
+        removeFromCart,
+        clearCart,
         getProductCount,
         totalItems,
         totalAmount,

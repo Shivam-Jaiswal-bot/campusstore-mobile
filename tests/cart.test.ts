@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { addItem, decrementItem, formatAmount, getCount, getTotals } from '../src/lib/cart.ts';
+import { addItem, decrementItem, formatAmount, getCount, getTotals, removeItem } from '../src/lib/cart.ts';
 import type { CartItem } from '../src/types/cart.ts';
 import type { Product } from '../src/types/product.ts';
 
@@ -115,5 +115,35 @@ describe('A13 getTotals / formatAmount', () => {
     const chai = product('9', 'Masala Chai', 12.5);
     const cart = addItem(addItem(addItem([], chai), chai), chai);
     assert.equal(formatAmount(getTotals(cart).totalAmount), '₹37.50');
+  });
+});
+
+describe('A14 removeItem / totals across rows', () => {
+  const coffee = product('6', 'Cold Coffee Can', 80);
+  const peanuts = product('5', 'Roasted Peanuts', 25);
+  const basket = (): CartItem[] => {
+    let cart: CartItem[] = [];
+    for (let i = 0; i < 2; i++) cart = addItem(cart, coffee);
+    for (let i = 0; i < 3; i++) cart = addItem(cart, peanuts);
+    return cart;
+  };
+
+  test('₹80 × 2 and ₹25 × 3 → 2 rows, 5 units, ₹235.00', () => {
+    const cart = basket();
+    assert.equal(cart.length, 2);
+    assert.deepEqual(getTotals(cart), { totalItems: 5, totalAmount: 235 });
+  });
+
+  test('remove the ₹80 row → ₹75.00 remains, peanuts untouched', () => {
+    const cart = basket();
+    const next = removeItem(cart, coffee.id);
+    assert.equal(next.length, 1);
+    assert.equal(next[0], cart[1]); // the peanuts row object itself is unchanged
+    assert.equal(formatAmount(getTotals(next).totalAmount), '₹75.00');
+  });
+
+  test('removing an unknown id is a no-op', () => {
+    const cart = basket();
+    assert.equal(removeItem(cart, 'nope'), cart);
   });
 });
