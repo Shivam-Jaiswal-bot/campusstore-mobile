@@ -13,6 +13,7 @@ import { supabase, supabaseConfigError } from '../../../utils/supabase';
 // A5  — FlatList two-column grid, distinct empty and not-found states.
 // A10 — category + products come live from Supabase, filtered on the server.
 // A11 — ADD puts the product in the shared cart (CartContext).
+// A12 — cards show ADD or a −/count/+ stepper driven by the context count.
 
 type LoadState =
   | { status: 'loading' }
@@ -29,7 +30,7 @@ const isValidId = (value: string | undefined): value is string => !!value && /^\
 export default function CategoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { addToCart, cartItems } = useCart();
+  const { addToCart, decrementQuantity, getProductCount, cartItems } = useCart();
   const [reloadKey, setReloadKey] = useState(0);
 
   // The result remembers WHICH request produced it. When the route id (or the
@@ -163,10 +164,19 @@ export default function CategoryScreen() {
         data={gridItems}
         keyExtractor={(item) => (item.kind === 'product' ? item.product.id : item.id)}
         numColumns={2}
+        // The counts shown on cards live in context, not in `data`. extraData is
+        // FlatList's documented way to say "rows also depend on this", so rows
+        // refresh even if renderItem is memoized (e.g. by the React Compiler).
+        extraData={cartItems}
         renderItem={({ item }) =>
           item.kind === 'product' ? (
             <View style={styles.gridCell}>
-              <ProductCard product={item.product} onAdd={addToCart} />
+              <ProductCard
+                product={item.product}
+                count={getProductCount(item.product.id)}
+                onAdd={addToCart}
+                onDecrement={decrementQuantity}
+              />
             </View>
           ) : (
             // Invisible, non-interactive cell that only occupies the empty column.

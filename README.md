@@ -35,7 +35,7 @@ npx expo start         # press i (iOS), a (Android), w (web) or scan the QR with
 | `assignment-9` | Expo SDK integration + live Home categories | ✅ Done |
 | `assignment-10` | Live category products + robust grid | ✅ Done |
 | `assignment-11` | Shared cart foundation (Context) | ✅ Done |
-| `assignment-12` | ADD → quantity selector | ⏳ |
+| `assignment-12` | ADD → quantity selector | ✅ Done |
 | `assignment-13` | Floating cart summary | ⏳ |
 | `assignment-14` | Interactive cart screen | ⏳ |
 | `assignment-15` | Hardened shopping flow | ⏳ |
@@ -447,6 +447,32 @@ no mutation, untouched rows reused). Browser run (web build, mock API):
 | Same display name, different ID (Study Gear has another "Spiral Notebook (Ruled)") | `Cart rows: 2` with ×2 and ×1 |
 | Navigate to another category and back | Counts unchanged |
 | No context error; empty initial state | `Cart rows: 0 · units: none` on first open |
+
+## Assignment 12 — ADD becomes a quantity selector
+
+- `decrementItem` (pure, in `src/lib/cart.ts`) lowers the count by one. A row reaching 0 is
+  **filtered out** (no invisible zero-count rows). An unknown id returns the same array unchanged.
+  The context exposes it as `decrementQuantity(productId)` with a functional update.
+- `ProductCard` now takes `count`, `onAdd` and `onDecrement` props and keeps **no** local count state.
+  The screen passes `getProductCount(product.id)` straight from context. When the count is 0 the card
+  shows ADD; otherwise it shows `− count +`. Both controls have the same full-width footprint, so the
+  card height never jumps on narrow two-column cards.
+- Accessible labels: `Add <name>`, `Increase <name>`, `Decrease <name>`, and the count reads
+  `<n> <name> in cart` (a polite live region). Buttons have `hitSlop`. The card itself isn't pressable,
+  so a stepper tap can't trigger navigation.
+- The FlatList also receives `extraData={cartItems}`, its documented signal that rows depend on
+  state outside `data`.
+
+### Test results (A12)
+
+`npm test` → 9/9 pass, including the three A12 unit cases below. Browser run (web build, mock API):
+
+| Acceptance case | Observed |
+| --- | --- |
+| ADD → 1 → plus → 2 → minus → 1 → minus → ADD | `ADD, 1, 2, 1, ADD` |
+| ADD then tap plus 5 times rapidly | count = **6** (also a unit test of 5 queued functional updates) |
+| Decrease an unknown id | Unit test: same array returned, other rows unchanged |
+| Navigate away and back | Stepper still shows 6; other products still show ADD |
 
 ## Screenshots
 

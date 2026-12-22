@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 
-import { addItem, getCount } from '@/lib/cart';
+import { addItem, decrementItem, getCount } from '@/lib/cart';
 import type { CartItem } from '@/types/cart';
 import type { Product } from '@/types/product';
 
@@ -11,6 +11,7 @@ import type { Product } from '@/types/product';
 type CartContextValue = {
   cartItems: CartItem[];
   addToCart: (product: Product) => void;
+  decrementQuantity: (productId: string) => void;
   getProductCount: (productId: string) => number;
 };
 
@@ -22,10 +23,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
   // Functional update: React passes the LATEST state, so rapid presses never
   // work from a stale copy.
   const addToCart = (product: Product) => setCartItems((prev) => addItem(prev, product));
+  const decrementQuantity = (productId: string) =>
+    setCartItems((prev) => decrementItem(prev, productId));
   const getProductCount = (productId: string) => getCount(cartItems, productId);
 
   return (
-    <CartContext.Provider value={{ cartItems, addToCart, getProductCount }}>
+    <CartContext.Provider value={{ cartItems, addToCart, decrementQuantity, getProductCount }}>
       {children}
     </CartContext.Provider>
   );

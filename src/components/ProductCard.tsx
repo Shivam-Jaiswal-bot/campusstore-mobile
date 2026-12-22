@@ -5,11 +5,15 @@ import type { Product } from '@/types/product';
 
 type ProductCardProps = {
   product: Product;
-  // Typed callback: the card reports WHICH product was added; the screen decides what happens.
+  // A12 — units of this product in the shared cart. Passed in from context by
+  // the screen; the card keeps NO count state of its own.
+  count: number;
+  // Typed callbacks: the card reports WHICH product changed; the cart decides how.
   onAdd: (product: Product) => void;
+  onDecrement: (productId: string) => void;
 };
 
-export default function ProductCard({ product, onAdd }: ProductCardProps) {
+export default function ProductCard({ product, count, onAdd, onDecrement }: ProductCardProps) {
   const [imageFailed, setImageFailed] = useState(false);
 
   return (
@@ -32,15 +36,42 @@ export default function ProductCard({ product, onAdd }: ProductCardProps) {
           {product.name}
         </Text>
         <Text style={styles.quantity}>{product.quantity}</Text>
+        <Text style={styles.price}>₹{product.price}</Text>
         <View style={styles.footer}>
-          <Text style={styles.price}>₹{product.price}</Text>
-          <Pressable
-            onPress={() => onAdd(product)}
-            accessibilityRole="button"
-            accessibilityLabel={`Add ${product.name}`}
-            style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}>
-            <Text style={styles.addText}>ADD</Text>
-          </Pressable>
+          {count === 0 ? (
+            <Pressable
+              onPress={() => onAdd(product)}
+              accessibilityRole="button"
+              accessibilityLabel={`Add ${product.name}`}
+              style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}>
+              <Text style={styles.addText}>ADD</Text>
+            </Pressable>
+          ) : (
+            <View style={styles.stepper}>
+              <Pressable
+                onPress={() => onDecrement(product.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`Decrease ${product.name}`}
+                hitSlop={6}
+                style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}>
+                <Text style={styles.stepText}>−</Text>
+              </Pressable>
+              <Text
+                style={styles.countText}
+                accessibilityLabel={`${count} ${product.name} in cart`}
+                accessibilityLiveRegion="polite">
+                {count}
+              </Text>
+              <Pressable
+                onPress={() => onAdd(product)}
+                accessibilityRole="button"
+                accessibilityLabel={`Increase ${product.name}`}
+                hitSlop={6}
+                style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}>
+                <Text style={styles.stepText}>+</Text>
+              </Pressable>
+            </View>
+          )}
         </View>
       </View>
     </View>
@@ -88,22 +119,48 @@ const styles = StyleSheet.create({
   footer: {
     marginTop: 'auto',
     paddingTop: 6,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   price: {
     fontSize: 16,
     fontWeight: '800',
     color: '#1B2A4A',
   },
+  // ADD and the stepper share the same full-width footprint, so swapping them
+  // never changes the card height (works on narrow two-column cards).
   addButton: {
+    height: 36,
     borderWidth: 1.5,
     borderColor: '#1B2A4A',
     borderRadius: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: '#FFF8E1',
+  },
+  stepper: {
+    height: 36,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 8,
+    backgroundColor: '#1B2A4A',
+  },
+  stepButton: {
+    width: 40,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepText: {
+    color: '#F5B700',
+    fontSize: 20,
+    fontWeight: '800',
+  },
+  countText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '800',
+    minWidth: 24,
+    textAlign: 'center',
   },
   pressed: {
     opacity: 0.7,

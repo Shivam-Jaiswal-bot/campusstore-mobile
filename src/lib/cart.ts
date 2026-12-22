@@ -22,3 +22,16 @@ export function addItem(items: CartItem[], product: Product): CartItem[] {
 export function getCount(items: CartItem[], productId: string): number {
   return items.find((item) => item.product.id === productId)?.count ?? 0;
 }
+
+/**
+ * Remove one unit. A row that reaches 0 is filtered OUT (no invisible
+ * zero-count rows). Unknown ids are a no-op: the same array is returned.
+ */
+export function decrementItem(items: CartItem[], productId: string): CartItem[] {
+  const existing = items.find((item) => item.product.id === productId);
+  if (!existing) return items;
+  if (existing.count <= 1) return items.filter((item) => item.product.id !== productId);
+  return items.map((item) =>
+    item.product.id === productId ? { ...item, count: item.count - 1 } : item,
+  );
+}

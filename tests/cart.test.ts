@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { addItem, getCount } from '../src/lib/cart.ts';
+import { addItem, decrementItem, getCount } from '../src/lib/cart.ts';
 import type { CartItem } from '../src/types/cart.ts';
 import type { Product } from '../src/types/product.ts';
 
@@ -51,5 +51,40 @@ describe('A11 addItem / getCount', () => {
     const cart = addItem(addItem([], notebook), pen);
     const next = addItem(cart, pen);
     assert.equal(next[0], cart[0]); // notebook row reused as-is
+  });
+});
+
+describe('A12 decrementItem', () => {
+  test('ADD → 1 → plus → 2 → minus → 1 → minus → removed (ADD again)', () => {
+    let cart: CartItem[] = addItem([], notebook);
+    assert.equal(getCount(cart, notebook.id), 1);
+    cart = addItem(cart, notebook);
+    assert.equal(getCount(cart, notebook.id), 2);
+    cart = decrementItem(cart, notebook.id);
+    assert.equal(getCount(cart, notebook.id), 1);
+    cart = decrementItem(cart, notebook.id);
+    assert.equal(getCount(cart, notebook.id), 0);
+    assert.equal(cart.length, 0); // row removed, not kept at zero
+  });
+
+  test('five rapid functional updates after the first ADD → 6', () => {
+    // Simulates React applying queued functional updates in order.
+    const queued = Array.from({ length: 5 }, () => (prev: CartItem[]) => addItem(prev, notebook));
+    const cart = queued.reduce((state, update) => update(state), addItem([], notebook));
+    assert.equal(getCount(cart, notebook.id), 6);
+  });
+
+  test('unknown id is a no-op and other rows are unchanged', () => {
+    const cart = addItem(addItem([], notebook), pen);
+    const next = decrementItem(cart, 'does-not-exist');
+    assert.equal(next, cart); // same reference: nothing changed
+    assert.deepEqual(next.map((i) => [i.product.id, i.count]), [['1', 1], ['2', 1]]);
+  });
+
+  test('decrement only touches the matching row', () => {
+    const cart = addItem(addItem(addItem([], notebook), notebook), pen);
+    const next = decrementItem(cart, notebook.id);
+    assert.equal(getCount(next, notebook.id), 1);
+    assert.equal(next[1], cart[1]); // pen row object reused
   });
 });
