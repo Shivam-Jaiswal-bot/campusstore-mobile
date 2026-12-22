@@ -18,7 +18,7 @@ npx expo start      # press i (iOS), a (Android), w (web) or scan the QR with Ex
 | `assignment-1` | Static Home shell | ✅ Done |
 | `assignment-2` | Controlled search + reusable category grid | ✅ Done |
 | `assignment-3` | Stack + Tabs + dynamic category screen | ✅ Done |
-| `assignment-4` | Typed products + filtering + ProductCard | ⏳ |
+| `assignment-4` | Typed products + filtering + ProductCard | ✅ Done |
 | `assignment-5` | FlatList catalog + empty/invalid states | ⏳ |
 
 ## Assignment 1 — change summary
@@ -74,6 +74,27 @@ npx expo start      # press i (iOS), a (Android), w (web) or scan the QR with Ex
 2. Detail screen opens above the tabs (tab bar hidden); Back returns to Home with search text intact.
 3. Open `/category/999` → "Category not found", no crash.
 4. A1/A2 features (search preview, Clear, grid, Explore tab) still work.
+
+## Assignment 4 — change summary
+
+- **Typed products**: `src/data/products.ts` exports
+  `type Product = { id; categoryId; name; price: number; quantity: string; image }` and 12 campus
+  products (3 stationery, 3 snacks, 2 study gear, 2 bottles, 2 room essentials). Every `categoryId`
+  matches a real `Category.id` (checked: 0 orphans).
+- **Reusable card**: `src/components/ProductCard.tsx` takes `product: Product` and
+  `onAdd: (product: Product) => void`; shows image (with text fallback), name (max 2 lines), pack
+  size, `₹` price (added in the UI, numeric in data) and an ADD button.
+- **Filtering**: the category screen uses `products.filter(p => p.categoryId === id)` and renders
+  the result with `ScrollView` + `map` (stable `key={product.id}`) in a two-column wrap.
+- **ADD** shows a product-specific "Cart coming soon" alert — no cart state, counters or storage.
+- Unknown category IDs still show "Category not found".
+
+### Test scenarios (A4)
+
+1. Stationery shows exactly its 3 items (no snacks); every category shows only its own products.
+2. ADD on "Gel Pen Set" alerts with "Gel Pen Set"; each ADD names its own product.
+3. Prices show as `₹60`, `₹950`, … while `price` stays a number in data.
+4. `/category/999` → "Category not found"; Back, tabs and Home search still work.
 
 ## Folder structure (A1)
 
