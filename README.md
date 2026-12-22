@@ -4,6 +4,14 @@ A mobile campus-essentials browsing app built with **Expo + React Native + TypeS
 Students can explore stationery, snacks, study gear, bottles and hostel room essentials.
 This is a browsing interface only (no checkout).
 
+## Checks
+
+```bash
+npm test            # unit tests for the cart logic (Node's built-in runner, no extra deps)
+npm run typecheck   # app + tests (tsc --noEmit)
+npx expo lint
+```
+
 ## Run
 
 ```bash
@@ -26,6 +34,11 @@ npx expo start         # press i (iOS), a (Android), w (web) or scan the QR with
 | `assignment-8` | Secure Data API + Postman verification | ✅ Done |
 | `assignment-9` | Expo SDK integration + live Home categories | ✅ Done |
 | `assignment-10` | Live category products + robust grid | ✅ Done |
+| `assignment-11` | Shared cart foundation (Context) | ✅ Done |
+| `assignment-12` | ADD → quantity selector | ⏳ |
+| `assignment-13` | Floating cart summary | ⏳ |
+| `assignment-14` | Interactive cart screen | ⏳ |
+| `assignment-15` | Hardened shopping flow | ⏳ |
 
 ## Assignment 1 — change summary
 
@@ -406,6 +419,34 @@ Verified in the web build against a local mock of the Supabase REST API (390 px 
 editing a product in Table Editor, then reopening its category (the change shows without a code
 edit). Images are placehold.co placeholders; on a network that blocks that host, the cards show
 their letter fallback.
+
+## Assignment 11 — shared cart foundation
+
+- [`src/types/cart.ts`](src/types/cart.ts): `CartItem = { product: Product; count: number }`.
+  `count` = units selected; `product.quantity` = pack size ("750 ml"). They are separate fields.
+- [`src/lib/cart.ts`](src/lib/cart.ts): pure functions `addItem` and `getCount`. `addItem` uses
+  `find` to check for the row, then either `map`s to a new row with `count + 1` or appends
+  `{ product, count: 1 }`. It never mutates the old array or row. Identity is `product.id`, never the name.
+- [`src/context/CartContext.tsx`](src/context/CartContext.tsx): typed context, `CartProvider` and
+  `useCart()` (which throws a clear error outside the provider). Updates use the functional form
+  `setCartItems(prev => addItem(prev, product))`.
+- `CartProvider` wraps the root Stack **once** in `src/app/_layout.tsx`, so the basket survives
+  navigation. A provider inside a category screen would reset every time that screen unmounted.
+- ADD now calls `addToCart` (the placeholder alert is gone); live catalogue fetching is unchanged.
+- **Temporary** testing aid: the category header shows `Cart rows: N · units: …` (replaced by the
+  floating cart bar in A13).
+
+### Test results (A11)
+
+`npm test` → 5/5 pass (empty start, two adds = one row × 2, same name + different id = two rows,
+no mutation, untouched rows reused). Browser run (web build, mock API):
+
+| Acceptance case | Observed |
+| --- | --- |
+| Add the ₹50 notebook twice | `Cart rows: 1 · Spiral Notebook (Ruled) ×2` |
+| Same display name, different ID (Study Gear has another "Spiral Notebook (Ruled)") | `Cart rows: 2` with ×2 and ×1 |
+| Navigate to another category and back | Counts unchanged |
+| No context error; empty initial state | `Cart rows: 0 · units: none` on first open |
 
 ## Screenshots
 

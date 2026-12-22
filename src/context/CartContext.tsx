@@ -1,0 +1,39 @@
+import { createContext, useContext, useState, type ReactNode } from 'react';
+
+import { addItem, getCount } from '@/lib/cart';
+import type { CartItem } from '@/types/cart';
+import type { Product } from '@/types/product';
+
+// A11 — app-wide basket. The provider is mounted ONCE in src/app/_layout.tsx,
+// above the Stack, so every screen shares the same cart and it survives
+// navigation. (A provider inside one screen would reset when that screen unmounts.)
+
+type CartContextValue = {
+  cartItems: CartItem[];
+  addToCart: (product: Product) => void;
+  getProductCount: (productId: string) => number;
+};
+
+const CartContext = createContext<CartContextValue | null>(null);
+
+export function CartProvider({ children }: { children: ReactNode }) {
+  const [cartItems, setCartItems] = useState<CartItem[]>([]); // in memory only
+
+  // Functional update: React passes the LATEST state, so rapid presses never
+  // work from a stale copy.
+  const addToCart = (product: Product) => setCartItems((prev) => addItem(prev, product));
+  const getProductCount = (productId: string) => getCount(cartItems, productId);
+
+  return (
+    <CartContext.Provider value={{ cartItems, addToCart, getProductCount }}>
+      {children}
+    </CartContext.Provider>
+  );
+}
+
+/** Typed access to the cart; fails loudly if a screen is outside the provider. */
+export function useCart(): CartContextValue {
+  const value = useContext(CartContext);
+  if (!value) throw new Error('useCart must be used inside <CartProvider>.');
+  return value;
+}

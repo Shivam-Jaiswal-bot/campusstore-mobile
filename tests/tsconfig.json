@@ -1,0 +1,10 @@
+{
+  // Type-checks the Node test files separately: they need Node's types
+  // (node:test, node:assert), which the React Native app must not see.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["**/*.ts", "../src/lib/**/*.ts", "../src/types/**/*.ts"],
+  "exclude": []
+}

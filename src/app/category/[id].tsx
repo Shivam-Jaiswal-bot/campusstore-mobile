@@ -1,9 +1,10 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import ProductCard from '@/components/ProductCard';
+import { useCart } from '@/context/CartContext';
 import { toCategory, type Category, type CategoryRow } from '@/types/category';
 import { toProduct, type Product, type ProductRow } from '@/types/product';
 import { supabase, supabaseConfigError } from '../../../utils/supabase';
@@ -11,6 +12,7 @@ import { supabase, supabaseConfigError } from '../../../utils/supabase';
 // A3  — ONE dynamic screen for every category (the [id] URL segment).
 // A5  — FlatList two-column grid, distinct empty and not-found states.
 // A10 — category + products come live from Supabase, filtered on the server.
+// A11 — ADD puts the product in the shared cart (CartContext).
 
 type LoadState =
   | { status: 'loading' }
@@ -27,6 +29,7 @@ const isValidId = (value: string | undefined): value is string => !!value && /^\
 export default function CategoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { addToCart, cartItems } = useCart();
   const [reloadKey, setReloadKey] = useState(0);
 
   // The result remembers WHICH request produced it. When the route id (or the
@@ -91,10 +94,6 @@ export default function CategoryScreen() {
       : result?.key === requestKey
         ? result.state
         : { status: 'loading' };
-
-  const handleAdd = (product: Product) => {
-    Alert.alert('Cart coming soon', `${product.name} can't be added yet — the cart arrives later.`);
-  };
 
   if (state.status === 'loading') {
     return (
@@ -167,7 +166,7 @@ export default function CategoryScreen() {
         renderItem={({ item }) =>
           item.kind === 'product' ? (
             <View style={styles.gridCell}>
-              <ProductCard product={item.product} onAdd={handleAdd} />
+              <ProductCard product={item.product} onAdd={addToCart} />
             </View>
           ) : (
             // Invisible, non-interactive cell that only occupies the empty column.
@@ -186,6 +185,12 @@ export default function CategoryScreen() {
             {/* Count comes from real products, never the layout spacer */}
             <Text style={styles.subtitle}>
               {products.length} {products.length === 1 ? 'item' : 'items'} on the shelf
+            </Text>
+            {/* TEMPORARY (A11 testing aid): rows in the shared cart. Replaced by the
+                floating cart bar in A13. */}
+            <Text style={styles.cartDebug} accessibilityLabel={`${cartItems.length} rows in cart`}>
+              Cart rows: {cartItems.length} · units:{' '}
+              {cartItems.map((item) => `${item.product.name} ×${item.count}`).join(', ') || 'none'}
             </Text>
           </View>
         }
@@ -232,6 +237,13 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 14,
     color: '#55627A',
+  },
+  cartDebug: {
+    fontSize: 12,
+    color: '#1B2A4A',
+    backgroundColor: '#FFF8E1',
+    padding: 6,
+    borderRadius: 6,
   },
   emptyBox: {
     marginTop: 24,
