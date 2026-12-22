@@ -1,5 +1,5 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -48,6 +48,25 @@ export default function AccountScreen() {
   const inFlight = useRef(false);
 
   const isSignup = mode === 'signup';
+
+  // A20 robustness fix: a signed-in user who reaches this screen (deep link,
+  // old history entry) is sent to their profile. Previously they could sign in
+  // as a DIFFERENT account without logging out, so the first shopper's basket
+  // carried over to the second account. Switching accounts now always goes
+  // through Sign out, which clears the basket.
+  useFocusEffect(
+    useCallback(() => {
+      const client = supabase;
+      if (!client) return;
+      let active = true;
+      client.auth.getSession().then(({ data }) => {
+        if (active && data.session && !inFlight.current) router.replace('/profile');
+      });
+      return () => {
+        active = false;
+      };
+    }, [router]),
+  );
 
   const setField = (field: keyof AuthFormValues) => (text: string) => {
     setValues((prev) => ({ ...prev, [field]: text }));

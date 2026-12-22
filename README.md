@@ -2,22 +2,39 @@
 
 A mobile campus-essentials browsing app built with **Expo + React Native + TypeScript**.
 Students can explore stationery, snacks, study gear, bottles and hostel room essentials.
-This is a browsing interface only (no checkout).
+Guests browse a live Supabase catalogue and build a basket; students can create an account, view a
+protected profile and sign out. This is a browsing interface only (no checkout, orders or payments).
+
+## Setup (fresh clone → live catalogue)
+
+You need Node 20+, Expo Go on a phone (or a simulator), and **your own** free Supabase project. No
+credentials of the author are needed or included.
+
+1. **Install:** `npm install`
+2. **Database:** in Supabase → SQL Editor, run these files in order:
+   1. [`database/schema.sql`](database/schema.sql): `category` and `products` tables, constraints, RLS on.
+   2. [`database/seed.sql`](database/seed.sql): 5 categories and 16 products (idempotent).
+   3. [`database/permissions.sql`](database/permissions.sql): SELECT-only grants and read policies for
+      `anon` and `authenticated`.
+   4. Optional: [`database/constraint-tests.sql`](database/constraint-tests.sql) (self-checking, rolls
+      back) and [`database/queries.sql`](database/queries.sql) (A7 exercises).
+3. **Auth:** Authentication → Providers → Email: enabled. For class testing, turn **Confirm email**
+   off in this development project. With it on, the app shows a "confirm your email" message instead.
+4. **Environment:** `cp .env.example .env`, then fill in `EXPO_PUBLIC_SUPABASE_URL` and the
+   **publishable** key `EXPO_PUBLIC_SUPABASE_KEY` (Project Settings → API). Never use the secret or
+   service-role key: every `EXPO_PUBLIC_*` value ships inside the app bundle. `.env` is git-ignored.
+5. **Verify the API:** `node --env-file=.env scripts/verify-api.mjs` checks guest reads and a denied
+   guest write. Add `VERIFY_EMAIL` and `VERIFY_PASSWORD` for a disposable test account to repeat the
+   reads and denied PATCH/DELETE/INSERT as the `authenticated` role. A Postman collection is in
+   [`docs/postman/`](docs/postman/).
+6. **Run:** `npx expo start`, then scan the QR code with Expo Go (or press `i` / `a` / `w`).
 
 ## Checks
 
 ```bash
-npm test            # unit tests for the cart logic (Node's built-in runner, no extra deps)
-npm run typecheck   # app + tests (tsc --noEmit)
+npm test            # 50 unit tests: cart, validation, auth outcome, profile, sign-out logic
+npm run typecheck   # tsc --noEmit for the app + tests
 npx expo lint
-```
-
-## Run
-
-```bash
-npm install
-cp .env.example .env   # fill in YOUR Supabase project URL + publishable key (from A9 on)
-npx expo start         # press i (iOS), a (Android), w (web) or scan the QR with Expo Go
 ```
 
 ## Milestones
@@ -43,7 +60,133 @@ npx expo start         # press i (iOS), a (Android), w (web) or scan the QR with
 | `assignment-17` | Supabase Auth | ✅ Done |
 | `assignment-18` | Protected profile | ✅ Done |
 | `assignment-19` | Session persistence + logout | ✅ Done |
-| `assignment-20` | Integrated milestone | ⏳ |
+| `assignment-20` | Integrated milestone | ✅ Done |
+
+## Architecture
+
+```mermaid
+flowchart TD
+  subgraph Root["Root Stack (src/app/_layout.tsx)<br/>CartProvider · ThemeProvider · AppState token refresh"]
+    Tabs["(tabs) — Home · Explore"]
+    Cat["category/[id]<br/>live products"]
+    Cart["cart<br/>rows · totals · clear"]
+    Signup["signup<br/>create account / sign in"]
+    Profile["profile<br/>protected"]
+  end
+  Tabs -- "category card" --> Cat
+  Tabs -- "View cart bar" --> Cart
+  Cat -- "View cart bar" --> Cart
+  Tabs -- "Account 👤" --> Profile
+  Profile -- "no session → replace" --> Signup
+  Signup -- "session → replace" --> Profile
+  Profile -- "Sign out → clear basket, replace" --> Signup
+  Signup -- "already signed in → replace" --> Profile
+```
+
+| State | Owner | Lifetime |
+| --- | --- | --- |
+| Catalogue (categories, products) | Supabase Postgres, read with the publishable key and protected by RLS | Server |
+| Basket `cartItems: CartItem[]` + derived totals | `CartContext` (React state) | In memory; cleared on logout, reset on cold restart |
+| Auth session | supabase-js (AsyncStorage on native, localStorage on web) | Persists across restarts and auto-refreshes |
+| Current user (profile) | `getUser()` on every profile focus | Never cached by the app |
+
+## Auth flow
+
+```mermaid
+sequenceDiagram
+  actor S as Student
+  participant App
+  participant Auth as Supabase Auth
+  S->>App: Submit form (validated locally first)
+  App->>Auth: signUp / signInWithPassword
+  Auth-->>App: { user, session } or error
+  alt session present
+    App->>App: router.replace('/profile')
+  else user but no session
+    App-->>S: "Confirm your email — not signed in"
+  else error
+    App-->>S: friendly message (wrong password / offline / duplicate)
+  end
+  S->>App: Open profile (every focus)
+  App->>Auth: getSession → getUser (server check)
+  Auth-->>App: user or 401/403
+  S->>App: Sign out
+  App->>Auth: signOut({ scope: 'local' })
+  App->>App: getSession() still present? → error : clear basket, replace('/signup')
+```
+
+The route guard is only a UX feature. Writes are blocked by **grants + RLS** in Postgres, for guests and
+signed-in users alike.
+
+## Integrated test matrix (A20)
+
+Observed on the web build against local mocks that use the real Supabase REST and Auth request/response
+formats. Run on 2026-12-22 · `npm test` **50/50** · `npx tsc --noEmit` **0 errors** · `npx expo lint`
+**0 problems**.
+
+| # | Scenario | Expected | Observed |
+| --- | --- | --- | --- |
+| 1 | Guest opens Home | Live categories, no cart bar | ✅ 6 categories (mock), no bar |
+| 2 | Notebook ×2 + gel pen ×1 | Bar 3 items ₹130.00 | ✅ |
+| 3 | Cart → decrease notebook | Total ₹80.00 | ✅ |
+| 4 | Back to Home | Bar 2 items ₹80.00 | ✅ |
+| 5 | Guest taps Account | → `/signup` | ✅ |
+| 6 | Sign up "Demo Shopper A" | → `/profile` showing that user | ✅ |
+| 7 | Continue shopping | Basket kept through auth: 2 items ₹80.00 | ✅ |
+| 8 | Signed-in user opens Snacks | Catalogue readable | ✅ |
+| 9 | Sign out → Home | `/signup`; no bar; catalogue still browsable | ✅ |
+| 10 | Deep link `/signup` while signed in | → `/profile` (A20 fix) | ✅ |
+| 11 | Missing `.env` | Config message on Home / profile / sign-in submit; no crash | ✅ |
+| 12 | Catalogue offline (HTTP 503) | Error + Retry, distinct from empty or not-found | ✅ (A15) |
+| 13 | Auth offline | "Can't reach the server…" on the form and profile; Retry recovers | ✅ (A17, A18) |
+| 14 | Invalid category `/category/999`, `/category/abc` | "Category not found" | ✅ (A10, A15) |
+| 15 | Wrong password | "Email or password is incorrect." | ✅ (A17) |
+| 16 | Signup without a session (confirmation on) | Notice, no access | ✅ (A17) |
+| 17 | Reload with a stored session | Still signed in | ✅ (A19) |
+| 18 | Two users with logout between them | Only the second identity; basket cleared | ✅ (A19) |
+| 19 | Server logout fails | Honest "signed out on this device, server unconfirmed" | ✅ (A19) |
+| 20 | `verify-api.mjs`, secure project + test account | 13/13: both roles read, all writes 401/403 | ✅ (mock) |
+| 21 | `verify-api.mjs`, project allowing authenticated writes | Flags 3 FAILs, exit code 1 | ✅ (mock) |
+| 22 | SQL grants and RLS for `anon` and `authenticated` | SELECT only; INSERT/UPDATE/DELETE denied | ✅ PGlite (A8) |
+
+**Needs the developer's own project and device (not run here):** steps 1–10 on Expo Go against a real
+Supabase project, `verify-api.mjs` against that project, and the A19 force-quit/reopen on a phone.
+
+### A20 robustness fix
+
+**Account switching without logout kept the previous basket.** A signed-in user could reach `/signup`
+(deep link or an old history entry) and sign in as a different account. No logout happened, so the
+basket was not cleared. This was observed during A18 testing. `/signup` now checks the session on focus
+and replaces the route with `/profile`, so switching accounts always goes through **Sign out**, which
+clears the basket. Re-test: matrix row 10.
+
+## Known limitations
+
+- No checkout, orders or payments (out of scope by design). The basket is in memory only.
+- Cart rows keep a price snapshot from when the item was added.
+- Session tokens are in AsyncStorage (unencrypted). Production would use the keychain via
+  `expo-secure-store` and also add password reset and email-confirmation deep links.
+- Supabase GET requests retry on 503, so a failing catalogue shows "Loading" for a few seconds before
+  the error.
+- `user_metadata.full_name` is user-editable and used only for display.
+- The automated end-to-end runs above used the web build and local mocks. On-device runs are listed
+  as pending, not claimed.
+
+## Final demo script (60–90 s)
+
+1. **0–10 s:** launch the app; the live categories load (guest).
+2. **10–25 s:** open Stationery; ADD a notebook, + to 2, ADD a gel pen; the bar shows 3 items ₹130.00.
+3. **25–35 s:** View cart; decrease the notebook → ₹80.00; Back.
+4. **35–50 s:** tap 👤 → sign-in screen; sign in with test account A → profile (initials, name, email).
+5. **50–60 s:** Continue shopping; the basket is still 2 items ₹80.00.
+6. **60–75 s:** 👤 → Sign out → sign-in screen; Back to shopping; no cart bar.
+7. **75–90 s:** sign in as test account B → the profile shows only B.
+
+Record on a phone with Expo Go. Redact emails if the recording is shared.
+
+---
+
+# Milestone log
 
 ## Assignment 1 — change summary
 

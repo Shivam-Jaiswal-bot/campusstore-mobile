@@ -7,6 +7,11 @@
  * Uses ONLY the public project URL and publishable key (EXPO_PUBLIC_SUPABASE_URL,
  * EXPO_PUBLIC_SUPABASE_KEY), exactly like the mobile app and Postman. The key is
  * never printed. Checks public reads work and a guest write is denied.
+ *
+ * A20 — optional signed-in checks. Add a DISPOSABLE test account to .env:
+ *   VERIFY_EMAIL=... VERIFY_PASSWORD=...
+ * The script signs in through Supabase Auth and repeats the read + write checks
+ * as the `authenticated` role. The password and access token are never printed.
  */
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.replace(/\/+$/, '');
 const key = process.env.EXPO_PUBLIC_SUPABASE_KEY;
@@ -71,6 +76,60 @@ if (target) {
   const after = await get(`products?select=id,price&id=eq.${target.id}`);
   record('Product unchanged after denied write', Number(after.body?.[0]?.price) === Number(target.price),
     `${target.name}: ${target.price} → ${after.body?.[0]?.price}`);
+}
+
+// ---------- A20: authenticated role ----------
+const email = process.env.VERIFY_EMAIL;
+const password = process.env.VERIFY_PASSWORD;
+if (email && password) {
+  const login = await fetch(`${url}/auth/v1/token?grant_type=password`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ email, password }),
+  });
+  const session = await login.json().catch(() => null);
+  const token = session?.access_token;
+  record('Sign in test account (authenticated role)', login.status === 200 && Boolean(token),
+    `HTTP ${login.status}`);
+
+  if (token) {
+    const authHeaders = { ...headers, Authorization: `Bearer ${token}` };
+    const authGet = async (path) => {
+      const res = await fetch(`${url}/rest/v1/${path}`, { headers: authHeaders });
+      return { status: res.status, body: await res.json().catch(() => null) };
+    };
+    const deniedWrite = async (name, method, path, payload) => {
+      const res = await fetch(`${url}/rest/v1/${path}`, {
+        method,
+        headers: { ...authHeaders, Prefer: 'return=representation' },
+        body: payload === undefined ? undefined : JSON.stringify(payload),
+      });
+      const body = await res.json().catch(() => null);
+      // 401/403 = grant missing (expected). 200/201 with rows = a real write happened.
+      record(name, res.status === 401 || res.status === 403,
+        `HTTP ${res.status}${body?.code ? ` (${body.code})` : ''}`);
+    };
+
+    const authCats = await authGet('category?select=id&order=id');
+    record('Signed-in user can read categories', authCats.status === 200 && authCats.body?.length >= 5,
+      `HTTP ${authCats.status}, ${authCats.body?.length ?? 0} rows`);
+    const authProds = await authGet('products?select=id,price&order=id');
+    record('Signed-in user can read products', authProds.status === 200 && authProds.body?.length >= 15,
+      `HTTP ${authProds.status}, ${authProds.body?.length ?? 0} rows`);
+
+    const victim = authProds.body?.[0];
+    if (victim) {
+      await deniedWrite('PATCH product as signed-in user is denied', 'PATCH', `products?id=eq.${victim.id}`, { price: victim.price });
+      await deniedWrite('DELETE product as signed-in user is denied', 'DELETE', `products?id=eq.${victim.id}`);
+      await deniedWrite('INSERT product as signed-in user is denied', 'POST', 'products',
+        { name: 'verify-api probe', price: 1, category_id: authCats.body?.[0]?.id, image: 'https://example.com/x.png', quantity: '1' });
+      const after = await authGet(`products?select=id,price&id=eq.${victim.id}`);
+      record('Product unchanged after signed-in write attempts', Number(after.body?.[0]?.price) === Number(victim.price),
+        `${victim.price} → ${after.body?.[0]?.price}`);
+    }
+  }
+} else {
+  console.log('SKIP  signed-in checks (set VERIFY_EMAIL and VERIFY_PASSWORD for a disposable test account)');
 }
 
 const failed = results.filter((r) => !r.pass).length;
