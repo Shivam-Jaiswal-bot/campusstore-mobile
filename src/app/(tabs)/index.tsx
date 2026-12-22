@@ -1,5 +1,6 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import CategoryCard from '@/components/CategoryCard';
@@ -9,13 +10,17 @@ import { categories, type Category } from '@/data/categories';
 // CampusStore Home.
 // A1: static shell (SafeAreaView, header row, search, ScrollView).
 // A2: controlled search + data-driven category grid.
+// A3: category tap navigates to the dynamic /category/[id] route.
 export default function HomeScreen() {
+  const router = useRouter();
   // Controlled input: React state is the single source of truth for the text.
   const [searchQuery, setSearchQuery] = useState('');
   const trimmedQuery = searchQuery.trim();
 
+  // router.push runs inside the press callback: navigation happens in response
+  // to the user's tap, not during render.
   const handleCategoryPress = (category: Category) => {
-    Alert.alert(category.name, `Browsing ${category.name} is coming in the next milestone.`);
+    router.push({ pathname: '/category/[id]', params: { id: category.id } });
   };
 
   return (

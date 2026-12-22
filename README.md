@@ -17,7 +17,7 @@ npx expo start      # press i (iOS), a (Android), w (web) or scan the QR with Ex
 | --- | --- | --- |
 | `assignment-1` | Static Home shell | ✅ Done |
 | `assignment-2` | Controlled search + reusable category grid | ✅ Done |
-| `assignment-3` | Stack + Tabs + dynamic category screen | ⏳ |
+| `assignment-3` | Stack + Tabs + dynamic category screen | ✅ Done |
 | `assignment-4` | Typed products + filtering + ProductCard | ⏳ |
 | `assignment-5` | FlatList catalog + empty/invalid states | ⏳ |
 
@@ -53,6 +53,27 @@ npx expo start      # press i (iOS), a (Android), w (web) or scan the QR with Ex
 2. Type only spaces → Clear is visible but no preview (trimmed query is empty).
 3. All 5 cards come from the array; each tap alerts the matching category name.
 4. A1 header, store hours and scrolling still work.
+
+## Assignment 3 — change summary
+
+- **Navigation layouts**: `src/app/_layout.tsx` is now a root **Stack**; the existing native tab
+  navigator moved into the `(tabs)` group (`(tabs)/_layout.tsx`, `(tabs)/index.tsx`, `(tabs)/explore.tsx`).
+  Group folders don't change URLs, so Home is still `/`.
+- **One dynamic route**: `src/app/category/[id].tsx` serves every category. It reads
+  `useLocalSearchParams<{ id: string }>()`, looks the category up with `categories.find(...)` and sets
+  the header with `<Stack.Screen options={{ title: category?.name ?? 'Category' }} />`.
+- **Home** replaces the A2 alert with
+  `router.push({ pathname: '/category/[id]', params: { id: category.id } })` inside the press callback.
+- **Invalid IDs** (`/category/999`) render "Category not found" instead of crashing; the Stack header
+  provides Back to Home.
+- Fixed a TypeScript error in the Expo template's web tab button (`app-tabs.web.tsx` ref type).
+
+### Test scenarios (A3)
+
+1. Tap each of the 5 categories → the header and body show that category's name and ID.
+2. Detail screen opens above the tabs (tab bar hidden); Back returns to Home with search text intact.
+3. Open `/category/999` → "Category not found", no crash.
+4. A1/A2 features (search preview, Clear, grid, Explore tab) still work.
 
 ## Folder structure (A1)
 
