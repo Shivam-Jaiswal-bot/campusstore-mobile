@@ -24,6 +24,7 @@ import { supabase, supabaseConfigError } from '../../../utils/supabase';
 // A3: category tap navigates to the dynamic /category/[id] route.
 // A9: categories are fetched live from Supabase (no local fallback).
 // A13: floating cart summary above the tab bar.
+// A16: account entry in the header.
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -102,6 +103,15 @@ export default function HomeScreen() {
             <Text style={styles.locationLabel}>Pickup at</Text>
             <Text style={styles.locationText}>Student Centre, Gate 2</Text>
           </View>
+
+          <Pressable
+            onPress={() => router.push('/signup')}
+            accessibilityRole="button"
+            accessibilityLabel="Account"
+            hitSlop={8}
+            style={({ pressed }) => [styles.accountButton, pressed && styles.pressed]}>
+            <Text style={styles.accountIcon}>👤</Text>
+          </Pressable>
         </View>
 
         {/* Search area — controlled (value + onChangeText) */}
@@ -256,9 +266,20 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginTop: 2,
   },
+  accountButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#2C3E63',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  accountIcon: {
+    fontSize: 18,
+  },
   locationBadge: {
     flexShrink: 1,
-    maxWidth: '45%',
+    maxWidth: '40%',
     backgroundColor: '#2C3E63',
     borderRadius: 12,
     paddingVertical: 6,

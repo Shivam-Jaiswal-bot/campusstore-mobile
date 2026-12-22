@@ -39,6 +39,11 @@ npx expo start         # press i (iOS), a (Android), w (web) or scan the QR with
 | `assignment-13` | Floating cart summary | ✅ Done |
 | `assignment-14` | Interactive cart screen | ✅ Done |
 | `assignment-15` | Hardened shopping flow | ✅ Done |
+| `assignment-16` | Signup / sign-in form | ✅ Done |
+| `assignment-17` | Supabase Auth | ⏳ |
+| `assignment-18` | Protected profile | ⏳ |
+| `assignment-19` | Session persistence + logout | ⏳ |
+| `assignment-20` | Integrated milestone | ⏳ |
 
 ## Assignment 1 — change summary
 
@@ -609,6 +614,37 @@ Checks: `npm test` **19/19 pass** · `npm run typecheck` (app + tests) **0 error
 
 **Still to run on a phone/emulator:** the same flow on Expo Go against your own Supabase project,
 recorded for the demo.
+
+## Assignment 16 — signup / sign-in form
+
+- [`src/app/signup.tsx`](src/app/signup.tsx): one screen with a **Create account / Sign in** switch.
+  Signup asks for full name, email, password and confirmation; sign-in asks for email and password.
+- Every input is controlled. Passwords use `secureTextEntry`; email uses `keyboardType="email-address"`,
+  `autoCapitalize="none"` and autofill hints. The form sits in a `KeyboardAvoidingView` + `ScrollView`
+  (`keyboardShouldPersistTaps="handled"`), so the submit button can be scrolled into view above the
+  keyboard on small phones.
+- [`src/lib/auth-validation.ts`](src/lib/auth-validation.ts) holds the pure, unit-tested rules: required
+  fields, email shape, ≥ 8 characters on signup, matching confirmation. Name and email are trimmed;
+  passwords are **never** trimmed or changed.
+- Errors appear under each field with `accessibilityRole="alert"`. Switching mode clears both password
+  fields, the errors and any notice.
+- A valid submit shows only a local message saying **you are not signed in**. Nothing is sent yet.
+- Home has an **Account** (👤) button that opens the form; the form has **Back to shopping**.
+
+### Test results (A16)
+
+`npm test` → 32/32 pass (13 new validation cases, including the 7/8-character boundary and untrimmed
+passwords). Browser run (web build):
+
+| Acceptance case | Observed |
+| --- | --- |
+| Blank signup | 4 errors: name, email, password, confirm |
+| `asha@college`, 5-char password, mismatch | Email-format, 8-character and mismatch errors |
+| Correct length but different confirmation | "Passwords do not match." |
+| Sign-in mode | No name or confirm fields; switching cleared errors and the password; blank password → only "Enter your password." |
+| Password fields | Rendered as `type="password"` (masked) |
+| Valid sign-in / signup | Local "not signed in" notice, no request |
+| Keyboard on a small phone | Check on device: `KeyboardAvoidingView` + scroll keep Submit reachable |
 
 ## Screenshots
 
