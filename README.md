@@ -25,7 +25,7 @@ npx expo start         # press i (iOS), a (Android), w (web) or scan the QR with
 | `assignment-7` | Seed campus catalogue + SQL exercises | ✅ Done |
 | `assignment-8` | Secure Data API + Postman verification | ✅ Done |
 | `assignment-9` | Expo SDK integration + live Home categories | ✅ Done |
-| `assignment-10` | Live category products + robust grid | ⏳ |
+| `assignment-10` | Live category products + robust grid | ✅ Done |
 
 ## Assignment 1 — change summary
 
@@ -348,6 +348,64 @@ server-rendered without a `.env`:
 
 **To verify against your own project:** rename a category or change its image in Table Editor, then
 reload Home. The change appears without editing source code.
+
+## Assignment 10 — live product catalogue
+
+**Architecture**
+
+```text
+Supabase (PostgreSQL + Data API, RLS: public SELECT only)
+        ▲  HTTPS, publishable key (utils/supabase.ts)
+        │
+Home  ──select id,name,image from category──────────────▶ CategoryCard grid
+  │ router.push({ pathname: '/category/[id]', params: { id } })   (id normalized to string)
+  ▼
+category/[id]  ──Promise.all ─┬─ category .eq('id', id).maybeSingle()
+                              └─ products .eq('category_id', id).order('id')
+        ▼
+loading │ error (+Retry) │ not found │ ready → FlatList (2 cols) / ListEmptyComponent
+```
+
+- `Product` moved to [`src/types/product.ts`](src/types/product.ts) with `category_id` (renamed from
+  `categoryId`). `toProduct` turns ids into strings and `price` into a number.
+- The category screen runs both independent queries in parallel with `Promise.all`. `maybeSingle()`
+  returns `null` for an unknown id, which shows **Category not found**. A non-numeric id (e.g.
+  `/category/abc`) also shows not found, without sending a request.
+- The `useEffect` dependencies are `[id, reloadKey]`, so a new route id triggers a new fetch. Each
+  stored result carries the `id:reloadKey` that produced it, so a new id shows loading instead of the
+  previous category's products. An `active` flag drops late responses.
+- Four distinct states: **loading**, **request error** (with Retry; the SDK retries HTTP 503 a few
+  times first), **not found** and **ready**. Ready shows the grid, or the empty-shelf message for a
+  valid category with zero products.
+- **Odd counts**: cells use `flex: 1`. When the count is odd, a layout-only spacer cell (hidden from
+  accessibility) fills the empty column, so the last card keeps the same width. The header count uses
+  the real product array and excludes the spacer. No fake product is ever inserted.
+- **Removed** `src/data/categories.ts` and `src/data/products.ts`. Every category and product now
+  comes from Supabase; nothing imports local catalogue data.
+- ADD is still a product-specific placeholder alert (no cart, counters, auth or persistence).
+
+**Security model:** the app holds only the public URL and publishable key. What that key can do is
+decided in the database: `SELECT`-only grants plus RLS read policies (A8). Even a modified app can't
+change prices or add products.
+
+### Test scenarios (A10)
+
+Verified in the web build against a local mock of the Supabase REST API (390 px wide viewport):
+
+| # | Scenario | Observed |
+| --- | --- | --- |
+| 1 | Category with 3 products (odd) | "3 items on the shelf"; 3 cards, all the same width; only that category's products |
+| 2 | Category with 2 products (even) | "2 items", 2 equal cards |
+| 3 | Valid category with 0 products | "Nothing on this shelf yet" |
+| 4 | `/category/999` (unknown numeric id) | "Category not found" (`maybeSingle` → `null`) |
+| 5 | `/category/abc` (malformed id) | "Category not found"; no request sent |
+| 6 | API returns HTTP 503 | After the SDK's retries: "Couldn't load this category" + message + Retry, distinct from 3–5 |
+| 7 | `npx tsc --noEmit`, `npx expo lint` | No new errors (the one remaining lint error is in an Expo template hook) |
+
+**Still to verify on a phone with your own project:** switching categories and Back; inserting or
+editing a product in Table Editor, then reopening its category (the change shows without a code
+edit). Images are placehold.co placeholders; on a network that blocks that host, the cards show
+their letter fallback.
 
 ## Screenshots
 
