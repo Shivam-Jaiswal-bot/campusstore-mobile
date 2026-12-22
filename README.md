@@ -22,7 +22,7 @@ npx expo start      # press i (iOS), a (Android), w (web) or scan the QR with Ex
 | `assignment-5` | FlatList catalog + empty/invalid states | ✅ Done |
 | `assignment-6` | Supabase project + relational schema | ✅ Done |
 | `assignment-7` | Seed campus catalogue + SQL exercises | ✅ Done |
-| `assignment-8` | Secure Data API + Postman verification | ⏳ |
+| `assignment-8` | Secure Data API + Postman verification | ✅ Done |
 | `assignment-9` | Expo SDK integration + live Home categories | ⏳ |
 | `assignment-10` | Live category products + robust grid | ⏳ |
 
@@ -260,6 +260,55 @@ placehold.co, used **temporarily** until real photos exist.
 
 Q7's `WHERE` names one product *and* its category, and `RETURNING` shows the changed row. No bulk
 or destructive update is used.
+
+## Assignment 8 — secure, read-only Data API
+
+**Keys.** The **project URL** and **publishable key** are public by design. They identify the
+project and let requests act as the `anon` role, whose power is limited by grants and RLS. The
+**database password** and **secret/service-role key** bypass those protections (the service role
+skips RLS entirely), so they must never ship in a mobile bundle, where anyone can extract them.
+
+**Setup**
+
+1. Run [`database/permissions.sql`](database/permissions.sql). It revokes Supabase's default broad
+   privileges, grants `SELECT` only to `anon` and `authenticated`, keeps RLS on and adds one SELECT
+   policy per table, but only if that policy doesn't already exist. Its last three queries print the
+   actual grants, RLS flags and policies; paste them into your evidence.
+2. Postman: import [`docs/postman/campusstore.postman_collection.json`](docs/postman/campusstore.postman_collection.json)
+   and set `supabaseUrl` and `publishableKey` (the `apikey` header only, never a privileged key).
+3. Or run every check at once: copy `.env.example` to `.env`, fill in both values, then run
+   `node --env-file=.env scripts/verify-api.mjs`. It prints PASS/FAIL per check and never prints the key.
+
+**Three layers, three questions**
+
+| Layer | Question it answers | CampusStore setting |
+| --- | --- | --- |
+| Table exposure (Data API) | Can the API reach this schema/table at all? | `public` exposed; only `category`, `products` used |
+| Grants (privileges) | Which *operations* may this role attempt? | `anon`, `authenticated`: `SELECT` only |
+| RLS policies | Which *rows* may a permitted operation see? | categories: all; products: `is_available = true` |
+
+A guest `PATCH` fails at the grant layer (`42501 permission denied` → HTTP 401/403) before RLS is
+even considered. Without the `REVOKE`, an UPDATE would still find no RLS policy and silently update
+**0 rows** (HTTP 200, `[]`). That's why the verification script checks the status code, not just the data.
+
+**Verified locally** (PostgreSQL 19 / PGlite with simulated `anon`/`authenticated` roles):
+
+| Check | Result |
+| --- | --- |
+| Grants after `permissions.sql` (run twice) | `anon` and `authenticated`: `SELECT` on both tables; no duplicate policies |
+| RLS enabled | `category` true, `products` true |
+| `anon` reads before policies | 0 rows (RLS on, no policy) |
+| `anon` reads after policies | 5 categories, 17 products |
+| `anon` UPDATE / DELETE, `authenticated` INSERT | `permission denied`; price unchanged (₹90.00) |
+| Gel Pen Set `is_available = false` | public product count 17 → 16; restored → 17 |
+
+`scripts/verify-api.mjs` was also run against a mock API. It passes a secure configuration, flags a
+configuration where writes silently succeed (5/6), and refuses to run with a secret key.
+
+**Evidence to capture in your own project** (redact the key): the Postman GET responses (all
+categories, all products, `category_id=eq.<id>`, `price=lt.100&order=price.asc`), the denied PATCH
+plus a follow-up GET showing the price unchanged, the three verification query results, and the
+`verify-api.mjs` output.
 
 ## Screenshots
 

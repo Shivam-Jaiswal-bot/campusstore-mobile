@@ -1,0 +1,61 @@
+{
+  "info": {
+    "name": "CampusStore Data API (A8)",
+    "description": "Read-only catalogue checks. Set the collection variables supabaseUrl and publishableKey from YOUR project (Project Settings → API). Never use the secret/service-role key. Redact the key before exporting or screenshotting.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "supabaseUrl", "value": "" },
+    { "key": "publishableKey", "value": "" },
+    { "key": "categoryId", "value": "1" },
+    { "key": "productId", "value": "1" },
+    { "key": "currentPrice", "value": "60" }
+  ],
+  "item": [
+    {
+      "name": "GET all categories",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "apikey", "value": "{{publishableKey}}" }],
+        "url": "{{supabaseUrl}}/rest/v1/category?select=id,name,image&order=id"
+      }
+    },
+    {
+      "name": "GET all products",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "apikey", "value": "{{publishableKey}}" }],
+        "url": "{{supabaseUrl}}/rest/v1/products?select=id,name,quantity,price,category_id&order=id"
+      }
+    },
+    {
+      "name": "GET products by category",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "apikey", "value": "{{publishableKey}}" }],
+        "url": "{{supabaseUrl}}/rest/v1/products?select=id,name,price,category_id&category_id=eq.{{categoryId}}"
+      }
+    },
+    {
+      "name": "GET products under 100, cheapest first",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "apikey", "value": "{{publishableKey}}" }],
+        "url": "{{supabaseUrl}}/rest/v1/products?select=name,price&price=lt.100&order=price.asc"
+      }
+    },
+    {
+      "name": "PATCH price as guest (expect 401/403)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "apikey", "value": "{{publishableKey}}" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Prefer", "value": "return=representation" }
+        ],
+        "body": { "mode": "raw", "raw": "{ \"price\": {{currentPrice}} }" },
+        "url": "{{supabaseUrl}}/rest/v1/products?id=eq.{{productId}}"
+      }
+    }
+  ]
+}
