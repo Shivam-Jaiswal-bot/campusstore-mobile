@@ -21,7 +21,7 @@ npx expo start      # press i (iOS), a (Android), w (web) or scan the QR with Ex
 | `assignment-4` | Typed products + filtering + ProductCard | ✅ Done |
 | `assignment-5` | FlatList catalog + empty/invalid states | ✅ Done |
 | `assignment-6` | Supabase project + relational schema | ✅ Done |
-| `assignment-7` | Seed campus catalogue + SQL exercises | ⏳ |
+| `assignment-7` | Seed campus catalogue + SQL exercises | ✅ Done |
 | `assignment-8` | Secure Data API + Postman verification | ⏳ |
 | `assignment-9` | Expo SDK integration + live Home categories | ⏳ |
 | `assignment-10` | Live category products + robust grid | ⏳ |
@@ -226,6 +226,40 @@ read-only policies come in A8. No write policies are created for client roles.
 | 4 | Duplicate category name | Rejected by `category_name_key` |
 | 5 | Delete a category that has products | Rejected (RESTRICT) |
 | 6 | Insert without an id | Generated identity id assigned |
+
+## Assignment 7 — seed data and SQL exercises
+
+1. Run [`database/seed.sql`](database/seed.sql) in the SQL Editor. It inserts **5 categories and
+   16 products** in one batch. It is re-runnable: `ON CONFLICT DO NOTHING` (on `category.name` and on
+   `(category_id, name)`) skips rows that already exist, so a second run adds nothing.
+2. Insert **one product manually in Table Editor**: *Sticky Notes Pad* in Stationery (the values are
+   in the comment at the bottom of `seed.sql`). It is deliberately not in the batch, so the two methods
+   never duplicate a row. Result: **17 products**.
+3. Run the exercises in [`database/queries.sql`](database/queries.sql).
+
+Category IDs are never assumed. Products look up `category_id` by joining on the category name. IDs
+can also have gaps: a skipped `ON CONFLICT` insert still uses up an identity value.
+
+**Catalogue coverage:** Stationery 5 · Snacks & Drinks **3 (odd)** · Study Gear **3 (odd)** ·
+Bottles & Flasks 2 · Room Essentials 4. Every category has at least 2 products, and every product
+references a valid category (enforced by the FK). Images are HTTPS raster placeholders from
+placehold.co, used **temporarily** until real photos exist.
+
+**Query results** (fresh project, verified locally on PostgreSQL 19 / PGlite; your IDs may differ):
+
+| Query | Result |
+| --- | --- |
+| Q1 all categories / products | 5 categories, 17 products |
+| Q2 products in *Snacks & Drinks* | Cold Coffee Can, Oat Energy Bar, Roasted Peanuts |
+| Q3 `ILIKE '%bottle%'` | Steel Water Bottle (case-insensitive match) |
+| Q4a price < ₹100 | 8 products, cheapest Oat Energy Bar ₹35 → Mini Dustbin ₹99 |
+| Q4b sort by price ascending | Oat Energy Bar ₹35 … Scientific Calculator ₹950 |
+| Q5 JOIN to category names | 17 rows, each with its category name |
+| Q6 count per category (LEFT JOIN) | Bottles 2, Room 4, Snacks 3, Stationery 5, Study Gear 3 |
+| Q7 targeted image UPDATE | Exactly **1** row changed (Roasted Peanuts); 16 others untouched |
+
+Q7's `WHERE` names one product *and* its category, and `RETURNING` shows the changed row. No bulk
+or destructive update is used.
 
 ## Screenshots
 
