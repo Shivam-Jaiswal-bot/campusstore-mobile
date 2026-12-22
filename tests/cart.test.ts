@@ -2,7 +2,15 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { addItem, decrementItem, formatAmount, getCount, getTotals, removeItem } from '../src/lib/cart.ts';
+import {
+  addItem,
+  decrementItem,
+  formatAmount,
+  formatPrice,
+  getCount,
+  getTotals,
+  removeItem,
+} from '../src/lib/cart.ts';
 import type { CartItem } from '../src/types/cart.ts';
 import type { Product } from '../src/types/product.ts';
 
@@ -145,5 +153,35 @@ describe('A14 removeItem / totals across rows', () => {
   test('removing an unknown id is a no-op', () => {
     const cart = basket();
     assert.equal(removeItem(cart, 'nope'), cart);
+  });
+});
+
+describe('A15 robustness', () => {
+  test('shelf price shows paise with two decimals (was "₹12.5")', () => {
+    assert.equal(formatPrice(12.5), '₹12.50');
+    assert.equal(formatPrice(60), '₹60');
+    assert.equal(formatPrice(Number('99.90')), '₹99.90'); // numeric(10,2) may arrive as a string
+  });
+
+  test('re-adding after clear starts a fresh row at 1', () => {
+    let cart = addItem(addItem([], notebook), notebook);
+    cart = []; // clearCart
+    cart = addItem(cart, notebook);
+    assert.deepEqual(cart.map((i) => [i.product.id, i.count]), [['1', 1]]);
+  });
+
+  test('long mixed session keeps rows, units and totals consistent', () => {
+    let cart: CartItem[] = [];
+    const ops: [string, Product][] = [
+      ['add', notebook], ['add', pen], ['add', notebook], ['dec', pen],
+      ['add', notebookOtherCategory], ['add', pen], ['dec', notebook], ['add', pen],
+    ];
+    for (const [op, p] of ops) cart = op === 'add' ? addItem(cart, p) : decrementItem(cart, p.id);
+    const totals = getTotals(cart);
+    const units = cart.reduce((n, i) => n + i.count, 0);
+    assert.equal(new Set(cart.map((i) => i.product.id)).size, cart.length); // no duplicate rows
+    assert.ok(cart.every((i) => i.count > 0)); // no zero-count rows
+    assert.equal(totals.totalItems, units);
+    assert.equal(totals.totalAmount, 1 * 50 + 2 * 30 + 1 * 140);
   });
 });

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { formatPrice } from '@/lib/cart';
 import type { Product } from '@/types/product';
 
 type ProductCardProps = {
@@ -36,7 +37,7 @@ export default function ProductCard({ product, count, onAdd, onDecrement }: Prod
           {product.name}
         </Text>
         <Text style={styles.quantity}>{product.quantity}</Text>
-        <Text style={styles.price}>₹{product.price}</Text>
+        <Text style={styles.price}>{formatPrice(product.price)}</Text>
         <View style={styles.footer}>
           {count === 0 ? (
             <Pressable

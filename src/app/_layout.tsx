@@ -1,9 +1,9 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { CartProvider } from '@/context/CartContext';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -11,6 +11,7 @@ SplashScreen.preventAutoHideAsync();
 // screens such as /category/[id] are pushed on top of the tabs and get a
 // native header with a Back button.
 // A11 — CartProvider wraps the whole Stack ONCE, so every route shares one basket.
+// A15 — colour scheme comes from the hydration-safe hook (fixes a web SSR mismatch).
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   return (

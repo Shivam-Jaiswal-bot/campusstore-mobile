@@ -1,21 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { useColorScheme as useRNColorScheme } from 'react-native';
 
+// Nothing to subscribe to: "has hydrated" never changes after the first client render.
+const subscribe = () => () => {};
+
 /**
- * To support static rendering, this value needs to be re-calculated on the client side for web
+ * Web is server-rendered (app.json → web.output "server"), and the server
+ * cannot know the visitor's colour scheme. Return 'light' for the server render
+ * AND the first client (hydration) render so the HTML matches, then the real
+ * scheme. useSyncExternalStore gives the server/client split without calling
+ * setState inside an effect.
  */
 export function useColorScheme() {
-  const [hasHydrated, setHasHydrated] = useState(false);
-
-  useEffect(() => {
-    setHasHydrated(true);
-  }, []);
-
+  const hasHydrated = useSyncExternalStore(
+    subscribe,
+    () => true, // client snapshot
+    () => false, // server + hydration snapshot
+  );
   const colorScheme = useRNColorScheme();
-
-  if (hasHydrated) {
-    return colorScheme;
-  }
-
-  return 'light';
+  return hasHydrated ? colorScheme : 'light';
 }

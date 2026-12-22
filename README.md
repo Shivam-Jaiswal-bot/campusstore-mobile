@@ -38,7 +38,7 @@ npx expo start         # press i (iOS), a (Android), w (web) or scan the QR with
 | `assignment-12` | ADD → quantity selector | ✅ Done |
 | `assignment-13` | Floating cart summary | ✅ Done |
 | `assignment-14` | Interactive cart screen | ✅ Done |
-| `assignment-15` | Hardened shopping flow | ⏳ |
+| `assignment-15` | Hardened shopping flow | ✅ Done |
 
 ## Assignment 1 — change summary
 
@@ -526,6 +526,89 @@ page, so no real dialog opened):
 | Cancel Clear Cart | Confirm asked once; rows and total unchanged |
 | Confirm Clear Cart | Empty view + Start Shopping, no total; floating bar hidden |
 | Start Shopping → catalogue | Home with no bar; both products show **ADD** again |
+
+## Assignment 15 — complete and harden the shopping flow
+
+### Cart state design
+
+```ts
+// The ONLY cart state (CartContext, in memory):
+cartItems: CartItem[]            // CartItem = { product: Product; count: number }
+
+// Derived on every render, never stored:
+totalItems  = Σ item.count
+totalAmount = Σ item.product.price × item.count
+```
+
+| Action | Contract |
+| --- | --- |
+| `addToCart(product)` | Existing row → `count + 1`; otherwise append `{ product, count: 1 }` |
+| `decrementQuantity(id)` | `count − 1`; at 0 the row is removed; unknown id → no-op |
+| `removeFromCart(id)` | Removes the whole row; unknown id → no-op |
+| `clearCart()` | `[]` (UI confirms first) |
+| `getProductCount(id)` | Units of that product, `0` if absent |
+
+All updates are functional (`setCartItems(prev => …)`) and immutable, and the provider wraps the root
+Stack once. Tracing one product id: `ProductCard` (count prop) → `CartContext.cartItems` → derived
+totals → `FloatingCartBar` and `CartScreen`. There is no second copy of business state anywhere.
+
+**Package quantity vs selected count:** `product.quantity` is the pack size printed on the item
+("750 ml"); `count` is how many packs the shopper picked. Two 750 ml bottles = `count: 2`,
+`quantity: "750 ml"`.
+
+**Why the cart resets after a cold restart:** `cartItems` lives in React state in memory. Closing
+the app (or reloading the web page) discards it. Persistence (AsyncStorage or a cart table) is
+outside this set. Cart actions never write to Supabase; the app code has no
+insert/update/delete calls, only SELECTs.
+
+**Known limitation:** a cart row stores a snapshot of the product. If the store changes a price after
+it was added, the cart keeps the old price until the item is removed and re-added.
+
+### Bugs fixed / robustness improvements
+
+1. **Web hydration mismatch (reproduced):** every web load logged *"A tree hydrated but some
+   attributes … didn't match"*. The server rendered the light theme while the browser's first render
+   used dark. The root layout now uses the hydration-safe `@/hooks/use-color-scheme`, rewritten with
+   `useSyncExternalStore` so it no longer sets state inside an effect. This also fixes the project's
+   only lint error. After the fix, the server and client colour values match. The only console diffs
+   left come from a browser extension (Dark Reader) that rewrites the page's HTML.
+2. **Decimal shelf prices (reproduced in a unit test):** `₹{price}` rendered ₹12.50 as **"₹12.5"**.
+   Product cards now use `formatPrice` (whole rupees stay "₹60"; anything with paise shows two
+   decimals). The cart already used `formatAmount`.
+
+### Accessibility and layout audit
+
+- Every interactive control has a role and label: `Browse <category>`, `Add / Increase / Decrease
+  <product>`, `Remove <product> from cart`, `Clear cart`, `View cart: <n> items, ₹…`, `Retry …`,
+  `Start shopping`, `Clear search`. Counts are labelled `<n> <product> in cart`.
+- Stable list keys everywhere: category id, product id, cart row = product id, plus one fixed key
+  for the layout spacer.
+- Safe area: tab screens pad the top; stack screens pad left/right/bottom; the floating bar sits above
+  the tab bar or home indicator, and lists reserve space for it.
+- Odd and even catalogue sizes keep equal-width cards (layout spacer); the money format is consistent
+  (₹ + two decimals for totals).
+
+### Regression matrix (A15)
+
+Checks: `npm test` **19/19 pass** · `npm run typecheck` (app + tests) **0 errors** · `npx expo lint`
+**0 problems**. Browser run on the web build against a mock Supabase REST API:
+
+| # | Scenario | Expected | Observed |
+| --- | --- | --- | --- |
+| 1 | Add 2 notebooks + 1 pen (Stationery) | Cards 2 / 1; bar 3 items ₹130.00 | ✅ as expected |
+| 2 | Then Snacks: coffee +, +, +, − | Card 2; bar 5 items ₹290.00 | ✅ |
+| 3 | Home bar after Back | Same as category bar | ✅ 5 items ₹290.00 |
+| 4 | Cart screen | 3 rows, ₹100 / ₹30 / ₹160, total ₹290.00 | ✅ |
+| 5 | Remove pen in cart → Back | Cart ₹260.00; Home bar 4 items ₹260.00; pen card ADD; notebook card 2 | ✅ (all 4 surfaces agree) |
+| 6 | Clear cart → re-add | Empty view, bar hidden; re-adding starts at 1 | ✅ (A14 run + unit test) |
+| 7 | Valid empty category | "Nothing on this shelf yet" | ✅ |
+| 8 | Unknown category `/category/999` | "Category not found" | ✅ |
+| 9 | Network failure (HTTP 503) | "Couldn't load …" + message + Retry, distinct from 7/8 | ✅ Home and category |
+| 10 | Reload the app on `/cart` | In-memory cart resets: "Your cart is empty" | ✅ |
+| 11 | Cart actions vs database | No writes | ✅ no insert/update/delete in app code |
+
+**Still to run on a phone/emulator:** the same flow on Expo Go against your own Supabase project,
+recorded for the demo.
 
 ## Screenshots
 

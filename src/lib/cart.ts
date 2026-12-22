@@ -62,3 +62,11 @@ export function removeItem(items: CartItem[], productId: string): CartItem[] {
     ? items.filter((item) => item.product.id !== productId)
     : items;
 }
+
+/**
+ * Shelf price label: whole rupees stay short ("₹60"), anything with paise
+ * always shows two decimals ("₹12.50", never "₹12.5").
+ */
+export function formatPrice(price: number): string {
+  return Number.isInteger(price) ? `₹${price}` : formatAmount(price);
+}
